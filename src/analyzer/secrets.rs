@@ -1,6 +1,8 @@
 use crate::git::diff::Hunk;
-use regex::Regex;
-use std::sync::LazyLock;
+use regex::{Regex, RegexSet};
+use std::{env, fs, sync::LazyLock};
+
+const BUILTIN: &str = include_str!("../../rules/secrets.rules");
 
 pub struct Leak {
     pub file: String,
@@ -8,29 +10,39 @@ pub struct Leak {
     pub kind: &'static str,
 }
 
-const FORBIDDEN: &[&str] = &[".env", ".env.local", "id_rsa", "credentials.json"];
+struct Catalog {
+    files: RegexSet,
+    allow: RegexSet,
+    kinds: Vec<String>,
+    patterns: RegexSet,
+}
 
-static PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
-    [
-        ("AWS Key", r"\b(AKIA|ASIA)[0-9A-Z]{16}\b"),
-        ("Google Cloud Key", r"\bAIza[0-9A-Za-z_-]{35}"),
-        ("Azure Storage Key", r"AccountKey=[A-Za-z0-9+/=]{40,}"),
-        ("Terraform Token", r"\b[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,}"),
-        ("Anthropic Key", r"\bsk-ant-[A-Za-z0-9_-]{20,}"),
-        ("OpenAI Key", r"\bsk-[A-Za-z0-9_-]{20,}"),
-        ("Stripe Key", r"\b[sr]k_live_[A-Za-z0-9]{20,}"),
-        ("GitHub Token", r"\b(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})"),
-        ("Slack Webhook", r"hooks\.slack\.com/services/[A-Za-z0-9/]+"),
-        ("Private Key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-        ("Password in URI", r"\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]+@"),
-    ]
-    .into_iter()
-    .map(|(kind, re)| (kind, Regex::new(re).unwrap()))
-    .collect()
+static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
+    let extra = fs::read_to_string(env::var("KANKO_SECRETS_FILE").unwrap_or_else(|_| ".kanko.secrets".into())).unwrap_or_default();
+    let (mut files, mut allow, mut kinds, mut exprs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (kind, pat) in BUILTIN
+        .lines()
+        .chain(extra.lines())
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| l.split_once(" :: ").map(|(k, p)| (k.trim(), p.trim())))
+        .filter(|(_, p)| Regex::new(p).map_err(|e| eprintln!("kanko: invalid secret rule: {e}")).is_ok())
+    {
+        match kind {
+            "file" => files.push(pat),
+            "allow_file" => allow.push(pat),
+            _ => {
+                kinds.push(kind.to_owned());
+                exprs.push(pat);
+            }
+        }
+    }
+    Catalog { files: RegexSet::new(files).unwrap(), allow: RegexSet::new(allow).unwrap(), kinds, patterns: RegexSet::new(exprs).unwrap() }
 });
 
-fn forbidden(file: &str) -> bool {
-    file.rsplit('/').next().is_some_and(|n| FORBIDDEN.contains(&n) || n.ends_with(".pem"))
+fn forbidden(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    (CATALOG.files.is_match(name) || CATALOG.files.is_match(path)) && !CATALOG.allow.is_match(name) && !CATALOG.allow.is_match(path)
 }
 
 /// Scan staged hunks for forbidden files and credential patterns in added lines.
@@ -39,7 +51,7 @@ pub fn scan(hunks: &[Hunk]) -> Vec<Leak> {
         .iter()
         .flat_map(|h| {
             let file = (forbidden(&h.file) && h.added().next().is_some()).then_some((h.start, "Forbidden File"));
-            let hits = h.added().filter_map(|(n, l)| PATTERNS.iter().find(|(_, re)| re.is_match(l)).map(|(k, _)| (n, *k)));
+            let hits = h.added().filter_map(|(n, l)| Some((n, CATALOG.kinds[CATALOG.patterns.matches(l).into_iter().next()?].as_str())));
             file.into_iter().chain(hits).map(|(line, kind)| Leak { file: h.file.clone(), line, kind })
         })
         .collect()
