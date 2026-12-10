@@ -1,7 +1,8 @@
 [general]
 risk_threshold = 50
 min_attestation_words = 4
-ignore_paths = ["tests/fixtures/*", "*.lock", "docs/*"]
+max_review_hunks = 5             # Cap prompts on large refactors (0 = unlimited)
+ignore_paths = ["tests/fixtures/*", "*.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "docs/*"]
 
 [secrets]
 enabled = true

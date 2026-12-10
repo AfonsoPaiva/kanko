@@ -22,6 +22,7 @@ pub struct Config {
 pub struct General {
     pub risk_threshold: u32,
     pub min_attestation_words: usize,
+    pub max_review_hunks: usize,
     pub ignore_paths: Globs,
 }
 
@@ -56,6 +57,7 @@ impl Default for General {
         Self {
             risk_threshold: 50,
             min_attestation_words: 4,
+            max_review_hunks: 5,
             ignore_paths: Globs::new(&ignored),
         }
     }

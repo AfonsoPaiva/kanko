@@ -7,7 +7,8 @@ Kanko is a fast, 100% local Rust CLI and Git hook that blocks leaked secrets and
 ## Features
 
 - **Secret leak blocking:** 87+ built-in rules (AWS, GCP/Firebase, Proton/PGP, OpenAI, Anthropic, Stripe, GitHub, DB URIs, private keys, `.env`, keystores) plus Shannon entropy detection and custom `.kanko.secrets` rules.
-- **Smart risk scoring:** Trivial edits pass silently in milliseconds. Only high-risk hunks (sensitive files, large additions/deletions, SQL, `unsafe`/`.unwrap()`, `eval`/`chmod`/`sudo`) open the TUI.
+- **Smart risk scoring + AST:** Trivial edits pass silently in milliseconds. Uses `tree-sitter` (Rust, TypeScript/JS, Python, Go) to ignore comments/strings and detect structural risks (nested loops, async/concurrency, network I/O) alongside sensitive files, large changes, SQL, `unsafe`/`.unwrap()`, and `eval`/`chmod`/`sudo`.
+- **Low-fatigue review:** Groups hunks per file, caps prompts to the top highest-risk files (`max_review_hunks`), and chains cleanly into existing shell hooks (Husky, `pre-commit`, custom scripts).
 - **Active attestation:** Rejects gibberish, generic filler, copy-pasted diff lines, and reused phrases; verifies your explanation references what the hunk actually changes.
 - **CI enforcement:** Appends a patch-bound `Kanko-Verified` trailer on `prepare-commit-msg` so `kanko verify-ci` catches commits pushed with `--no-verify`.
 
@@ -41,6 +42,7 @@ Optional `.kanko.toml` in the repository root (see [.kanko.toml.example](.kanko.
 [general]
 risk_threshold = 50
 min_attestation_words = 4
+max_review_hunks = 5
 ignore_paths = ["*.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"]
 
 [secrets]

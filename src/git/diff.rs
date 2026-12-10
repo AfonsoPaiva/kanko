@@ -1,6 +1,7 @@
 use std::io;
 
 /// A diff hunk: file path, starting line in the new file, and `+`/`-`/` `-prefixed lines.
+#[derive(Clone)]
 pub struct Hunk {
     pub file: String,
     pub start: usize,

@@ -1,24 +1,33 @@
-use crate::{config::CONFIG, git::diff::Hunk};
+use crate::{analyzer::ast, config::CONFIG, git::diff::Hunk};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static KEYWORDS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
+// (regex, strip_strings, question) - strip_strings=false keeps SQL/shell args inside strings.
+static KEYWORDS: LazyLock<Vec<(Regex, bool, &str)>> = LazyLock::new(|| {
     [
         (
             r"\b(SELECT|INSERT|UPDATE|DELETE|DROP)\b",
+            false,
             "SQL touched: are parameters prepared and is data integrity preserved?",
         ),
         (
             r"\bunsafe\b|\.unwrap\(\)",
+            true,
             "touched: what guarantees this will not panic or corrupt memory?",
         ),
         (
-            r"\beval\(|\b(chmod|sudo)\b",
-            "touched: what input reaches here and why is this change safe?",
+            r"\beval\(",
+            true,
+            "touched: what input reaches here and why is dynamic code execution safe?",
+        ),
+        (
+            r"\b(chmod|sudo)\b",
+            false,
+            "touched: why is this permission or privilege change safe?",
         ),
     ]
     .into_iter()
-    .map(|(re, q)| (Regex::new(re).unwrap(), q))
+    .map(|(re, strip, q)| (Regex::new(re).unwrap(), strip, q))
     .collect()
 });
 
@@ -27,20 +36,24 @@ static SYMBOL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Scored hunk paired with code-aware questions explaining the risk.
-pub struct Flagged<'a> {
-    pub hunk: &'a Hunk,
+pub struct Flagged {
+    pub hunk: Hunk,
     pub score: u32,
     pub questions: Vec<String>,
 }
 
-pub fn assess(hunk: &Hunk) -> Flagged<'_> {
+pub fn assess(hunk: &Hunk) -> Flagged {
     let large = CONFIG.heuristics.large_addition_lines;
     let added = hunk.lines.iter().filter(|l| l.starts_with('+')).count();
     let removed = hunk.lines.iter().filter(|l| l.starts_with('-')).count();
-    let changed: Vec<&str> = hunk.changed().collect();
+    let changed_text = hunk.changed().collect::<Vec<_>>().join("\n");
+    let ast = ast::inspect(&hunk.file, &changed_text);
+    let code_only = ast.as_ref().map_or(changed_text.as_str(), |a| a.code_only.as_str());
+    let non_literal = ast.as_ref().map_or(changed_text.as_str(), |a| a.non_literal.as_str());
+
     let mut syms: Vec<&str> = Vec::new();
-    for m in changed
-        .iter()
+    for m in code_only
+        .lines()
         .filter_map(|l| SYMBOL.captures(l))
         .map(|c| c.get(1).unwrap().as_str())
     {
@@ -69,13 +82,25 @@ pub fn assess(hunk: &Hunk) -> Flagged<'_> {
         score += 50;
         questions.push(format!("Sensitive file ({}). What is the impact of this change?", hunk.file));
     }
-    for (re, q) in KEYWORDS.iter() {
-        if let Some(m) = changed.iter().find_map(|l| re.find(l)) {
+    for (re, strip_strings, q) in KEYWORDS.iter() {
+        let hay = if *strip_strings { non_literal } else { code_only };
+        if let Some(m) = re.find(hay) {
             score += 30;
             questions.push(format!("Found `{}` - {q}", m.as_str()));
         }
     }
-    Flagged { hunk, score, questions }
+    if let Some(info) = ast.filter(|a| !a.risks.is_empty()) {
+        score += 25;
+        questions.push(format!(
+            "AST structure ({}) - verify bounds, concurrency, or I/O error handling.",
+            info.risks.join(", ")
+        ));
+    }
+    Flagged {
+        hunk: hunk.clone(),
+        score,
+        questions,
+    }
 }
 
 #[cfg(test)]
@@ -83,21 +108,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scores_sensitive_keywords_and_deletions() {
+    fn ignores_comments_and_strings_and_scores_ast_risks() {
+        let comment_only = Hunk {
+            file: "src/app.rs".into(),
+            start: 1,
+            lines: vec![
+                "+// SELECT * FROM users; x.unwrap(); sudo rm".into(),
+                "+let s = \"eval(x) .unwrap()\";".into(),
+            ],
+        };
+        assert_eq!(assess(&comment_only).score, 0);
+
         let auth = Hunk {
             file: "src/auth/guard.rs".into(),
             start: 1,
             lines: vec!["-let x = check().unwrap();".into()],
         };
-        let fl = assess(&auth);
-        assert_eq!(fl.score, 80);
-        assert!(fl.questions.iter().any(|q| q.contains(".unwrap()")));
+        assert_eq!(assess(&auth).score, 80);
 
-        let benign = Hunk {
-            file: "src/note.rs".into(),
+        let ast_net = Hunk {
+            file: "src/worker.go".into(),
             start: 1,
-            lines: vec!["+let n = 1;".into()],
+            lines: vec!["+go func() { http.Get(url) }()".into(), "+db.Exec(\"DELETE FROM jobs\")".into()],
         };
-        assert_eq!(assess(&benign).score, 0);
+        let fl = assess(&ast_net);
+        assert_eq!(fl.score, 55); // +30 SQL +25 AST (concurrency/async + network I/O)
     }
 }

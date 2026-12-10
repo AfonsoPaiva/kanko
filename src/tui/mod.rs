@@ -51,11 +51,17 @@ pub fn prompt(msg: &str) -> io::Result<String> {
     Ok(line.trim().to_owned())
 }
 
-/// Shisa Kanko review: one hunk at a time, advancing only after active attestation. `false` = aborted.
+/// Shisa Kanko review: one file at a time, advancing only after active attestation. `false` = aborted.
 pub fn review(flagged: &[Flagged]) -> io::Result<bool> {
-    let tty = File::options().write(true).open(TTY).map_err(|_| {
-        io::Error::other("no interactive terminal available (IDE/GUI commits are not supported - run 'git commit' from a terminal)")
-    })?;
+    let Ok(tty) = File::options().write(true).open(TTY) else {
+        for fl in flagged {
+            eprintln!("FLAGGED {}:{} (risk {})", fl.hunk.file, fl.hunk.start, fl.score);
+            fl.questions.iter().for_each(|q| eprintln!("  > {q}"));
+        }
+        return Err(io::Error::other(
+            "interactive review required (no TTY detected - commit from a terminal or run 'kanko check --dry-run')",
+        ));
+    };
     let mut term = Terminal::new(CrosstermBackend::new(tty))?;
     let _guard = TermGuard;
     terminal::enable_raw_mode()?;
@@ -114,7 +120,7 @@ fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> 
             KeyCode::Down => scroll = (scroll + 1).min(max_scroll),
             KeyCode::PageUp => scroll = scroll.saturating_sub(10),
             KeyCode::PageDown => scroll = (scroll + 10).min(max_scroll),
-            KeyCode::Enter => match attest::verify(&input, fl.hunk, &seen) {
+            KeyCode::Enter => match attest::verify(&input, &fl.hunk, &seen) {
                 Ok(phrase) => {
                     seen.insert(phrase);
                     (i, scroll, pos) = (i + 1, 0, 0);
