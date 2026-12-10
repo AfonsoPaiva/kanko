@@ -1,0 +1,11 @@
+[package]
+name = "kanko"
+version = "0.1.0"
+edition = "2024"
+description = "Human Attention Protocol (Shisa Kanko) for Git commits"
+license = "MIT"
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+ratatui = "0.30"
+regex = "1.13"
