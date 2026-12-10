@@ -58,9 +58,9 @@ pub fn review(flagged: &[Flagged]) -> io::Result<bool> {
 }
 
 fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> io::Result<bool> {
-    let (mut i, mut scroll, mut input, mut seen, mut msg) = (0, 0u16, String::new(), HashSet::new(), "");
+    let (mut i, mut scroll, mut input, mut seen, mut msg) = (0, 0u16, String::new(), HashSet::new(), String::new());
     while let Some(fl) = flagged.get(i) {
-        term.draw(|f| draw(f, fl, (i + 1, flagged.len()), &input, scroll, msg))?;
+        term.draw(|f| draw(f, fl, (i + 1, flagged.len()), &input, scroll, &msg))?;
         let Event::Key(k) = event::read()? else { continue };
         if k.kind != KeyEventKind::Press {
             continue;
@@ -76,7 +76,8 @@ fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> 
             KeyCode::Enter => match attest::verify(&input, fl.hunk, &seen) {
                 Ok(phrase) => {
                     seen.insert(phrase);
-                    (i, scroll, msg) = (i + 1, 0, "");
+                    (i, scroll) = (i + 1, 0);
+                    msg.clear();
                     input.clear();
                 }
                 Err(e) => msg = e,

@@ -1,0 +1,106 @@
+# Kanko English Concept, Synonym & Abbreviation Dictionary
+# Format:
+#   <word1> <word2> ...        Synonym / concept group (any term in the diff activates the group)
+#   abbrevs: <word1> <word2>   Whitelisted technical abbreviations (no synonym expansion)
+
+# --- Containers, Virtualization & Orchestration ---
+docker dockerfile container containers image images alpine debian ubuntu scratch layer workdir entrypoint expose compose buildkit
+k8s kubernetes helm pod pods cluster ingress deployment statefulset daemonset namespace kubectl kubeconfig
+vm vms vagrant packer qemu kvm hypervisor iso ami
+
+# --- Cloud, Infrastructure & Services ---
+terraform tf tofu hcl ansible pulumi cloudformation cdk infra infrastructure provision provisioning iac
+aws s3 ec2 iam rds vpc kms sqs sns lambda ecs eks fargate cloudfront route53 dynamo dynamodb arn
+gcp gcloud bigquery pubsub cloudrun gke firestore firebase fcm
+azure aks blob cosmosdb cloudflare workers vercel netlify fly heroku render digitalocean
+nginx caddy haproxy traefik envoy apache proxy reverse loadbalancer cdn waf upstream
+systemd systemctl service services daemon reload restart start stop enable supervisor cron cronjob timer scheduler
+ci cd pipeline workflow github gitlab bitbucket jenkins circleci actions runner build compile release dist bundle artifact deploy deployment staging prod production
+
+# --- Permissions, Shell & OS ---
+chmod chown chgrp umask perm perms permission permissions executable executables exec owner group access readonly writable
+sudo root su doas privilege privileges elevate elevated admin superuser
+shell sh bash zsh fish script scripts subprocess spawn fork execve command cmd cli eval system process proc pid signal kill sigterm sigint
+os linux unix posix macos darwin windows win32 kernel syscall sysctl env dotenv environment
+
+# --- Auth, Security & Cryptography ---
+auth authenticate authentication authorize authorization login logout signin signout signup register credential credentials
+session sessions cookie cookies jwt jws jwe jwk oauth oidc sso saml mfa totp otp bearer refresh revoke revocation
+rbac abac acl policy policies guard scope scopes claim claims grant grants
+secret secrets key keys private public keypair keystore vault rotation
+password passwd pwd passphrase salt pepper bcrypt argon scrypt pbkdf2
+crypto cryptography encrypt decrypt cipher aes chacha rsa ecdsa ed25519 pgp gpg x509 tls ssl mtls cert certificate pem pkcs
+hash hashing digest checksum hmac sha sha256 sha512 md5 blake crc sign signature
+verify validate validation validator check compare compares comparison eq equal equals constant timing diff
+csrf xsrf cors xss sqli sanitize sanitization escape unescape allowlist denylist blocklist firewall
+
+# --- Databases, SQL & Migrations ---
+sql query queries database db rdbms orm prisma drizzle sequelize typeorm sqlalchemy knex diesel sqlx gorm
+postgres postgresql pg psql pgpass postgis
+mysql mariadb sqlite sqlite3
+mongo mongodb mongoose redis valkey memcached cassandra elastic elasticsearch opensearch clickhouse influxdb neo4j
+table tables schema view views column columns col row rows record records tuple primary foreign constraint index indexes trigger procedure
+tx transaction transactions begin commit rollback savepoint isolation
+param params parameter parameters parameterized prepared placeholder placeholders bind binding
+migrate migration migrations upgrade downgrade alter backfill seed legacy deprecated
+select fetch lookup find search filter join paginate pagination
+insert persist store upsert bulk batch
+update modify patch archive archived softdelete
+delete remove drop truncate purge prune clean cleanup clear erase expire expired
+
+# --- Systems, Memory & Concurrency ---
+memory mem buffer buf buffers byte bytes char unsigned slice array vec vector span alloc allocate allocator malloc free dealloc heap stack
+pointer ptr raw unsafe ffi extern abi cast transmute align alignment offset layout deref lifetime borrow
+panic panics unwrap expect crash abort trap recover rescue catch throw raise exception error err fault fallback
+bounds overflow underflow saturation null nil nullable optional option none
+mutex lock locked unlock rwlock semaphore barrier condvar sync atomic cas fence poison deadlock
+thread threads multithread goroutine coroutine fiber task tasks worker workers pool async await future promise spawn channel chan mpsc broadcast
+race datarace concurrent concurrency parallel parallelism
+
+# --- Data Structures, Caching & Parsing ---
+cache cached caching memoize memoization lru lfu ttl evict eviction entries limit bounded cap capacity invalidate
+hashmap map btreemap dict dictionary hashset set list deque queue ring tree trie graph priority
+parse parser parsing lexer lex tokenize tokenizer ast grammar syntax regex regexp glob globs pattern matcher
+serialize deserialize serde marshal unmarshal encode decode json toml yaml yml xml csv ini proto protobuf msgpack cbor avro base64 hex
+compress decompress zip unzip gzip gunzip zstd lz4 brotli tar tarball
+
+# --- Networking, Web, APIs & Messaging ---
+http https http2 http3 rest restful graphql rpc grpc soap ws wss websocket sse
+url uri route routes router endpoint endpoints handler handlers controller middleware mux
+request req response res header headers body payload status redirect
+server client host hostname port socket tcp udp dns ip ipv4 ipv6 cidr subnet loopback localhost listen connect
+retry retries backoff exponential timeout deadline circuit breaker rate ratelimit throttle debounce
+queue queues broker kafka nats rabbitmq amqp consumer producer topic partition stream webhook webhooks callback
+email mail smtp imap pop3 sendgrid mailgun resend postmark proton protonmail notification notify push slack discord telegram sms twilio
+
+# --- Packages, Config & Filesystem ---
+dependency dependencies dep deps manifest lockfile crate crates cargo npm npx yarn pnpm bun pip poetry uv pypi gem bundler composer maven gradle gomod
+version ver semver major minor bump tag changelog publish
+config configuration cfg settings flag flags option options threshold thresholds default defaults override
+file files fs path paths dir directory folder mkdir rmdir copy move rename unlink symlink stream io stdin stdout stderr tty pty fd backup snapshot
+
+# --- Users, Billing, Observability & Testing ---
+user users account accounts profile member members customer customers
+org organization tenant tenants workspace team teams role roles invite invites
+payment payments billing invoice invoices checkout stripe paypal braintree paddle shopify subscription plan order orders cart refund
+log logs logging logger audit trail trace tracing span metric metrics prometheus grafana datadog sentry newrelic monitor monitoring alert health healthcheck probe
+test tests testing unittest integration e2e spec specs mock mocks stub fake fixture assert assertion bench benchmark fuzz lint clippy fmt format coverage
+
+# --- Frontend, Mobile & AI/ML ---
+ui ux tui component components widget widgets view page screen render draw layout grid flex style css scss tailwind html dom canvas
+state store reducer context hook hooks event events listener input form modal dialog button scroll cursor keybind
+android ios swift kotlin flutter dart cocoapods apk ipa plist
+ai llm model prompt embed embedding tensor inference openai anthropic huggingface groq replicate entropy shannon
+
+# --- Standalone Technical Abbreviations (whitelisted, no synonym expansion) ---
+abbrevs: ts js jsx tsx mjs cjs py pyc rs go rb php cpp hpp cc hh cs kt kts ex exs erl hs ml clj jl plsql ps1 bat md mdx rst tex
+abbrevs: svg png jpg jpeg gif webp pdf wasm wat elf dll so dylib exe deb rpm dmg gz bz2 xz zst
+abbrevs: id ids uid gid tid fds eof eol cr lf crlf utf utf8 utf16 ascii oct dec b64
+abbrevs: len idx cnt min max avg sum std abs div mul xor shr shl bit bits msb lsb nan inf
+abbrevs: ok num int uint i8 i16 i32 i64 u8 u16 u32 u64 usize isize f32 f64 flt bool str obj arr
+abbrevs: fn fns func var vars val vals arg args opt opts ref refs mut pub priv impl lib src dst tmp ext rev dbg
+abbrevs: cpu gpu ram rom ssd hdd nic mtu nat vpn vlan bgp arp icmp dhcp ntp ldap krb scp sftp ftp
+abbrevs: apt dnf yum brew nix pkg sed awk grep rg jq yq curl wget vim nvim git gh gl pr prs mr mrs
+abbrevs: rfc adr sla slo sli kpi qa dev ops sre sec cve cwe owasp soc2 gdpr hipaa pci sdk gui apis
+abbrevs: crud acid mvcc wal lsm dag fsm dfa nfa ir jit aot gc rc arc lto pgo simd avx neon arm arm64 x86 x64 amd64 riscv
+abbrevs: ipc shm mmap epoll kqueue uring utc tz ms us ns kb mb gb tb hz khz mhz ghz bps rps qps p50 p95 p99 v1 v2 v3 v4 ne lt gt le ge
