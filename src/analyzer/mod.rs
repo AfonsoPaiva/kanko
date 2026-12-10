@@ -74,5 +74,14 @@ mod tests {
         assert_eq!(flagged.len(), 5);
         assert_eq!(flagged[0].hunk.file, "src/auth/a.rs");
         assert_eq!(flagged[0].score, 80);
+
+        let doc_leak = vec![Hunk {
+            file: "README.md".into(),
+            start: 1,
+            lines: vec!["+Mentions unsafe and chmod".into(), format!("+key = \"AKIA{}\"", "0".repeat(16))],
+        }];
+        let (leaks, doc_flagged) = analyze(&doc_leak);
+        assert_eq!(leaks.len(), 1);
+        assert!(doc_flagged.is_empty());
     }
 }

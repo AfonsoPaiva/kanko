@@ -42,7 +42,25 @@ pub struct Flagged {
     pub questions: Vec<String>,
 }
 
+fn is_doc(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    matches!(
+        name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).as_deref(),
+        Some("md" | "mdx" | "txt" | "rst" | "adoc")
+    ) || matches!(
+        name.to_ascii_uppercase().as_str(),
+        "LICENSE" | "COPYING" | "CHANGELOG" | "AUTHORS" | "NOTICE"
+    )
+}
+
 pub fn assess(hunk: &Hunk) -> Flagged {
+    if is_doc(&hunk.file) {
+        return Flagged {
+            hunk: hunk.clone(),
+            score: 0,
+            questions: Vec::new(),
+        };
+    }
     let large = CONFIG.heuristics.large_addition_lines;
     let added = hunk.lines.iter().filter(|l| l.starts_with('+')).count();
     let removed = hunk.lines.iter().filter(|l| l.starts_with('-')).count();
@@ -109,6 +127,13 @@ mod tests {
 
     #[test]
     fn ignores_comments_and_strings_and_scores_ast_risks() {
+        let doc = Hunk {
+            file: "README.md".into(),
+            start: 1,
+            lines: vec!["+Uses `unsafe`, `chmod`, and `DELETE` examples.".into()],
+        };
+        assert_eq!(assess(&doc).score, 0);
+
         let comment_only = Hunk {
             file: "src/app.rs".into(),
             start: 1,
