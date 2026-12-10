@@ -1,3 +1,4 @@
+pub mod attest;
 pub mod heuristics;
 pub mod secrets;
 

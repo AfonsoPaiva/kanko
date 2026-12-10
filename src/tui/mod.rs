@@ -1,7 +1,4 @@
-use crate::{
-    analyzer::{heuristics::Flagged, secrets::Leak},
-    config::CONFIG,
-};
+use crate::analyzer::{attest, heuristics::Flagged, secrets::Leak};
 use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
@@ -76,7 +73,7 @@ fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> 
             KeyCode::Backspace => _ = input.pop(),
             KeyCode::Up => scroll = scroll.saturating_sub(1),
             KeyCode::Down => scroll += 1,
-            KeyCode::Enter => match attest(&input, &seen) {
+            KeyCode::Enter => match attest::verify(&input, fl.hunk, &seen) {
                 Ok(phrase) => {
                     seen.insert(phrase);
                     (i, scroll, msg) = (i + 1, 0, "");
@@ -88,23 +85,6 @@ fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> 
         }
     }
     Ok(true)
-}
-
-/// Anti-laziness filter: requires enough distinct real words and forbids reusing phrases.
-fn attest(input: &str, seen: &HashSet<String>) -> Result<String, &'static str> {
-    let phrase = input.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
-    let words = phrase
-        .split(' ')
-        .filter(|w| w.chars().collect::<HashSet<_>>().len() > 1)
-        .collect::<HashSet<_>>()
-        .len();
-    if words < CONFIG.general.min_attestation_words {
-        Err(" Enter more distinct real words ")
-    } else if seen.contains(&phrase) {
-        Err(" Phrase already used on another hunk ")
-    } else {
-        Ok(phrase)
-    }
 }
 
 fn draw(f: &mut Frame, fl: &Flagged, (n, total): (usize, usize), input: &str, scroll: u16, msg: &str) {

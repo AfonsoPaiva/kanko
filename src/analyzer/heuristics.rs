@@ -6,15 +6,15 @@ static KEYWORDS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
     [
         (
             r"\b(SELECT|INSERT|UPDATE|DELETE|DROP)\b",
-            "SQL query touched: are parameters prepared and is data integrity preserved?",
+            "SQL touched: are parameters prepared and is data integrity preserved?",
         ),
         (
             r"\bunsafe\b|\.unwrap\(\)",
-            "Memory or panic-sensitive code touched: what guarantees safety after this change?",
+            "touched: what guarantees this will not panic or corrupt memory?",
         ),
         (
             r"\beval\(|\b(chmod|sudo)\b",
-            "Code execution or privilege rule touched: why is this change safe?",
+            "touched: what input reaches here and why is this change safe?",
         ),
     ]
     .into_iter()
@@ -22,11 +22,15 @@ static KEYWORDS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
     .collect()
 });
 
-/// Scored hunk paired with the contextual questions explaining the risk.
+static SYMBOL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(?:fn|def|function|class|struct|enum|interface|type|const|static)\s+([A-Za-z_][A-Za-z0-9_]*)").unwrap()
+});
+
+/// Scored hunk paired with code-aware questions explaining the risk.
 pub struct Flagged<'a> {
     pub hunk: &'a Hunk,
     pub score: u32,
-    pub questions: Vec<&'static str>,
+    pub questions: Vec<String>,
 }
 
 pub fn assess(hunk: &Hunk) -> Flagged<'_> {
@@ -34,28 +38,42 @@ pub fn assess(hunk: &Hunk) -> Flagged<'_> {
     let added = hunk.lines.iter().filter(|l| l.starts_with('+')).count();
     let removed = hunk.lines.iter().filter(|l| l.starts_with('-')).count();
     let changed: Vec<&str> = hunk.changed().collect();
-    let mut rules = vec![
-        (
-            added >= large && removed == 0,
-            40,
-            "Large addition with no removals (copy-paste?). What does it actually do?",
-        ),
-        (
-            removed >= large && added == 0,
-            40,
-            "Large deletion with no replacements. Confirm nothing critical was dropped.",
-        ),
-        (
-            CONFIG.heuristics.sensitive_paths.matches(&hunk.file),
-            50,
-            "Sensitive file (dependencies/infra/auth). What is the impact of this change?",
-        ),
-    ];
-    rules.extend(KEYWORDS.iter().map(|(re, q)| (changed.iter().any(|l| re.is_match(l)), 30, *q)));
-    let hits: Vec<_> = rules.into_iter().filter(|r| r.0).collect();
-    Flagged {
-        hunk,
-        score: hits.iter().map(|r| r.1).sum(),
-        questions: hits.iter().map(|r| r.2).collect(),
+    let mut syms: Vec<&str> = Vec::new();
+    for m in changed
+        .iter()
+        .filter_map(|l| SYMBOL.captures(l))
+        .map(|c| c.get(1).unwrap().as_str())
+    {
+        if !syms.contains(&m) && syms.len() < 5 {
+            syms.push(m);
+        }
     }
+    let scope = if syms.is_empty() {
+        String::new()
+    } else {
+        format!(" touching {}", syms.join(", "))
+    };
+
+    let (mut score, mut questions) = (0, Vec::new());
+    if added >= large && removed == 0 {
+        score += 40;
+        questions.push(format!("Large addition (+{added}/-0){scope}. What does it actually do?"));
+    }
+    if removed >= large && added == 0 {
+        score += 40;
+        questions.push(format!(
+            "Large deletion (+0/-{removed}){scope}. Confirm nothing critical was dropped."
+        ));
+    }
+    if CONFIG.heuristics.sensitive_paths.matches(&hunk.file) {
+        score += 50;
+        questions.push(format!("Sensitive file ({}). What is the impact of this change?", hunk.file));
+    }
+    for (re, q) in KEYWORDS.iter() {
+        if let Some(m) = changed.iter().find_map(|l| re.find(l)) {
+            score += 30;
+            questions.push(format!("Found `{}` - {q}", m.as_str()));
+        }
+    }
+    Flagged { hunk, score, questions }
 }
