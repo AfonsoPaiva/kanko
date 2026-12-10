@@ -1,0 +1,9 @@
+{
+  "name": "kanko-sample-web",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "^5.0.0",
+    "pg": "^8.13.0"
+  }
+}
