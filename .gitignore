@@ -1,0 +1,25 @@
+# Rust / Cargo
+/target
+**/*.rs.bk
+*.pdb
+
+# Local spec
+/kanko-project.spec.md
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
