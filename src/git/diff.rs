@@ -16,36 +16,32 @@ impl Hunk {
             .zip(self.start..)
             .filter_map(|(l, n)| Some((n, l.strip_prefix('+')?)))
     }
+
+    /// Added or removed lines stripped of their `+`/`-` prefix.
+    pub fn changed(&self) -> impl Iterator<Item = &str> {
+        self.lines.iter().filter_map(|l| l.strip_prefix(['+', '-']))
+    }
 }
 
-/// Staged hunks (deleted files are ignored).
+/// Staged hunks (including deleted files).
 pub fn staged() -> io::Result<Vec<Hunk>> {
-    let args = [
-        "-c",
-        "core.quotePath=false",
-        "diff",
-        "--cached",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-prefix",
-        "--diff-filter=d",
-    ];
+    let args = ["-c", "core.quotePath=false", "diff", "--cached", "--no-color", "--no-ext-diff", "--no-prefix"];
     super::git(&["rev-parse", "--git-dir"])?; // outside a repo, `git diff` falls back to --no-index
     Ok(parse(&super::git(&args)?))
 }
 
 fn parse(diff: &str) -> Vec<Hunk> {
     diff.split("\ndiff --git ")
-        .filter_map(|f| Some((f.lines().find_map(|l| l.strip_prefix("+++ "))?.trim_end(), f)))
+        .filter_map(|f| {
+            let plus = f.lines().find_map(|l| l.strip_prefix("+++ "))?.trim_end();
+            let file = if plus == "/dev/null" { f.lines().find_map(|l| l.strip_prefix("--- "))?.trim_end() } else { plus };
+            Some((file, f))
+        })
         .flat_map(|(file, f)| {
             f.split("\n@@ ").skip(1).map(move |h| {
                 let (head, body) = h.split_once('\n').unwrap_or((h, ""));
-                let start = head.split_once('+').and_then(|(_, s)| s.split([',', ' ']).next()?.parse().ok());
-                Hunk {
-                    file: file.into(),
-                    start: start.unwrap_or(1),
-                    lines: body.lines().map(String::from).collect(),
-                }
+                let start = head.split_once('+').and_then(|(_, s)| s.split([',', ' ']).next()?.parse().ok()).unwrap_or(1);
+                Hunk { file: file.into(), start: start.max(1), lines: body.lines().map(String::from).collect() }
             })
         })
         .collect()

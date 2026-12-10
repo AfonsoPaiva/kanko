@@ -30,9 +30,7 @@ static PATTERNS: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
 });
 
 fn forbidden(file: &str) -> bool {
-    file.rsplit('/')
-        .next()
-        .is_some_and(|n| FORBIDDEN.contains(&n) || n.ends_with(".pem"))
+    file.rsplit('/').next().is_some_and(|n| FORBIDDEN.contains(&n) || n.ends_with(".pem"))
 }
 
 /// Scan staged hunks for forbidden files and credential patterns in added lines.
@@ -40,15 +38,9 @@ pub fn scan(hunks: &[Hunk]) -> Vec<Leak> {
     hunks
         .iter()
         .flat_map(|h| {
-            let file = forbidden(&h.file).then_some((h.start, "Forbidden File"));
-            let hits = h
-                .added()
-                .filter_map(|(n, l)| PATTERNS.iter().find(|(_, re)| re.is_match(l)).map(|(k, _)| (n, *k)));
-            file.into_iter().chain(hits).map(|(line, kind)| Leak {
-                file: h.file.clone(),
-                line,
-                kind,
-            })
+            let file = (forbidden(&h.file) && h.added().next().is_some()).then_some((h.start, "Forbidden File"));
+            let hits = h.added().filter_map(|(n, l)| PATTERNS.iter().find(|(_, re)| re.is_match(l)).map(|(k, _)| (n, *k)));
+            file.into_iter().chain(hits).map(|(line, kind)| Leak { file: h.file.clone(), line, kind })
         })
         .collect()
 }
