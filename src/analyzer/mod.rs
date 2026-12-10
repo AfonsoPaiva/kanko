@@ -1,15 +1,22 @@
 pub mod heuristics;
 pub mod secrets;
 
-use crate::git::diff::Hunk;
-use heuristics::{Flagged, THRESHOLD};
+use crate::{config::CONFIG, git::diff::Hunk};
+use heuristics::Flagged;
 use secrets::Leak;
 
-/// Scan for secrets first (hard block), then score each hunk by risk.
-pub fn analyze(hunks: &[Hunk]) -> Result<Vec<Flagged<'_>>, Vec<Leak>> {
-    let leaks = secrets::scan(hunks);
-    if !leaks.is_empty() {
-        return Err(leaks);
-    }
-    Ok(hunks.iter().map(heuristics::assess).filter(|f| f.score >= THRESHOLD).collect())
+/// Secret leaks and high-risk hunks, skipping ignored paths.
+pub fn analyze(hunks: &[Hunk]) -> (Vec<Leak>, Vec<Flagged<'_>>) {
+    let hunks: Vec<&Hunk> = hunks.iter().filter(|h| !CONFIG.general.ignore_paths.matches(&h.file)).collect();
+    let leaks = if CONFIG.secrets.enabled {
+        secrets::scan(&hunks)
+    } else {
+        Vec::new()
+    };
+    let flagged = hunks
+        .into_iter()
+        .map(heuristics::assess)
+        .filter(|f| f.score >= CONFIG.general.risk_threshold)
+        .collect();
+    (leaks, flagged)
 }

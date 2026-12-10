@@ -1,0 +1,13 @@
+name: Kanko
+
+on: pull_request
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: cargo install --locked --path .
+      - run: kanko verify-ci --base origin/${{ github.base_ref }}

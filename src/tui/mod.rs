@@ -1,4 +1,7 @@
-use crate::analyzer::{heuristics::Flagged, secrets::Leak};
+use crate::{
+    analyzer::{heuristics::Flagged, secrets::Leak},
+    config::CONFIG,
+};
 use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
@@ -13,12 +16,16 @@ use ratatui::{
     text::Line,
     widgets::{Block, Paragraph, Wrap},
 };
-use std::{collections::HashSet, fs::File, io};
+use std::{
+    collections::HashSet,
+    fs::File,
+    io::{self, BufRead, BufReader},
+};
 
-/// Git redirects hook stdin; the TUI writes directly to the controlling terminal
+/// Git redirects hook stdin, so the terminal is opened directly
 /// (crossterm reads keyboard events from /dev/tty when stdin is not a tty).
 const TTY: &str = if cfg!(windows) { "CONOUT$" } else { "/dev/tty" };
-const MIN_WORDS: usize = 4;
+const TTY_IN: &str = if cfg!(windows) { "CONIN$" } else { "/dev/tty" };
 
 /// Red blocking alert for detected secret leaks.
 pub fn alert(leaks: &[Leak]) {
@@ -27,6 +34,14 @@ pub fn alert(leaks: &[Leak]) {
         eprintln!("  {} {}:{}", format!("[{}]", l.kind).red().bold(), l.file, l.line);
     }
     eprintln!("\n{}\n", "Remove the secret or move it to environment variables.".red());
+}
+
+/// Read one line typed on the terminal.
+pub fn prompt(msg: &str) -> io::Result<String> {
+    eprint!("{msg}");
+    let mut line = String::new();
+    BufReader::new(File::open(TTY_IN)?).read_line(&mut line)?;
+    Ok(line.trim().to_owned())
 }
 
 /// Shisa Kanko review: one hunk at a time, advancing only after active attestation. `false` = aborted.
@@ -83,7 +98,7 @@ fn attest(input: &str, seen: &HashSet<String>) -> Result<String, &'static str> {
         .filter(|w| w.chars().collect::<HashSet<_>>().len() > 1)
         .collect::<HashSet<_>>()
         .len();
-    if words < MIN_WORDS {
+    if words < CONFIG.general.min_attestation_words {
         Err(" Enter more distinct real words ")
     } else if seen.contains(&phrase) {
         Err(" Phrase already used on another hunk ")

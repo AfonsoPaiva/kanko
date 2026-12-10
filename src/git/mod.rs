@@ -1,5 +1,6 @@
 pub mod diff;
 pub mod hook;
+pub mod trailer;
 
 use std::{io, process::Command};
 

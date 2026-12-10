@@ -1,6 +1,6 @@
-use crate::git::diff::Hunk;
+use crate::{config::CONFIG, git::diff::Hunk};
 use regex::{Regex, RegexSet};
-use std::{env, fs, sync::LazyLock};
+use std::{fs, sync::LazyLock};
 
 const BUILTIN: &str = include_str!("../../rules/secrets.rules");
 
@@ -18,7 +18,7 @@ struct Catalog {
 }
 
 static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
-    let extra = fs::read_to_string(env::var("KANKO_SECRETS_FILE").unwrap_or_else(|_| ".kanko.secrets".into())).unwrap_or_default();
+    let extra = fs::read_to_string(&CONFIG.secrets.rules_file).unwrap_or_default();
     let (mut files, mut allow, mut kinds, mut exprs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (kind, pat) in BUILTIN
         .lines()
@@ -37,22 +37,68 @@ static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
             }
         }
     }
-    Catalog { files: RegexSet::new(files).unwrap(), allow: RegexSet::new(allow).unwrap(), kinds, patterns: RegexSet::new(exprs).unwrap() }
+    Catalog {
+        files: RegexSet::new(files).unwrap(),
+        allow: RegexSet::new(allow).unwrap(),
+        kinds,
+        patterns: RegexSet::new(exprs).unwrap(),
+    }
 });
+
+/// Quoted value assigned to a suspicious name, e.g. `api_key = "..."`.
+static ASSIGNMENT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)(key|secret|token|passw(or)?d|pwd|auth)\w*["']?\s*[:=]+\s*["']([^"'\s]{20,})["']"#).unwrap());
 
 fn forbidden(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    (CATALOG.files.is_match(name) || CATALOG.files.is_match(path)) && !CATALOG.allow.is_match(name) && !CATALOG.allow.is_match(path)
+    let c = &*CATALOG;
+    (c.files.is_match(name) || c.files.is_match(path) || CONFIG.secrets.forbidden_files.matches(path))
+        && !c.allow.is_match(name)
+        && !c.allow.is_match(path)
 }
 
-/// Scan staged hunks for forbidden files and credential patterns in added lines.
-pub fn scan(hunks: &[Hunk]) -> Vec<Leak> {
+/// Shannon entropy in bits per byte.
+fn entropy(s: &str) -> f64 {
+    let mut counts = [0usize; 256];
+    s.bytes().for_each(|b| counts[b as usize] += 1);
+    let n = s.len() as f64;
+    counts
+        .iter()
+        .filter(|&&c| c > 0)
+        .map(|&c| -(c as f64 / n) * (c as f64 / n).log2())
+        .sum()
+}
+
+fn kind(line: &str) -> Option<&'static str> {
+    if CONFIG.secrets.allowlist_patterns.iter().any(|p| line.contains(p.as_str())) {
+        return None;
+    }
+    let c = &*CATALOG;
+    c.patterns
+        .matches(line)
+        .into_iter()
+        .next()
+        .map(|i| c.kinds[i].as_str())
+        .or_else(|| {
+            ASSIGNMENT
+                .captures_iter(line)
+                .any(|m| entropy(&m[3]) >= CONFIG.secrets.entropy_threshold)
+                .then_some("High Entropy Secret")
+        })
+}
+
+/// Forbidden files, known credential patterns and high-entropy assignments in added lines.
+pub fn scan(hunks: &[&Hunk]) -> Vec<Leak> {
     hunks
         .iter()
         .flat_map(|h| {
             let file = (forbidden(&h.file) && h.added().next().is_some()).then_some((h.start, "Forbidden File"));
-            let hits = h.added().filter_map(|(n, l)| Some((n, CATALOG.kinds[CATALOG.patterns.matches(l).into_iter().next()?].as_str())));
-            file.into_iter().chain(hits).map(|(line, kind)| Leak { file: h.file.clone(), line, kind })
+            let hits = h.added().filter_map(|(n, l)| Some((n, kind(l)?)));
+            file.into_iter().chain(hits).map(|(line, kind)| Leak {
+                file: h.file.clone(),
+                line,
+                kind,
+            })
         })
         .collect()
 }
