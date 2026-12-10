@@ -173,7 +173,7 @@ fn stem(a: &str, b: &str) -> bool {
 fn matches_term(word: &str, term: &str) -> bool {
     word == term
         || stem(word, term)
-        || (word.len() >= 4 && term.len() >= 4 && within_edits(word, term, if word.len().min(term.len()) >= 8 { 2 } else { 1 }))
+        || (word.len() >= 5 && term.len() >= 5 && within_edits(word, term, if word.len().min(term.len()) >= 8 { 2 } else { 1 }))
 }
 
 fn within_edits(a: &str, b: &str, max_d: usize) -> bool {
