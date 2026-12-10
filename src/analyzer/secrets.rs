@@ -102,3 +102,39 @@ pub fn scan(hunks: &[&Hunk]) -> Vec<Leak> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_patterns_entropy_and_forbidden_files() {
+        let aws = format!("+k = \"AKIA{}\"", "0".repeat(16));
+        let high = format!("+api_secret = \"{}\"", ('A'..='Z').chain('a'..='f').collect::<String>());
+        let hunks = [
+            Hunk {
+                file: ".env".into(),
+                start: 1,
+                lines: vec!["+".into()],
+            },
+            Hunk {
+                file: ".env.example".into(),
+                start: 1,
+                lines: vec!["+KEY=placeholder".into()],
+            },
+            Hunk {
+                file: "a.py".into(),
+                start: 1,
+                lines: vec![aws, high],
+            },
+            Hunk {
+                file: ".env".into(),
+                start: 1,
+                lines: vec!["-SECRET=1".into()],
+            },
+        ];
+        let refs: Vec<&Hunk> = hunks.iter().collect();
+        let kinds: Vec<&str> = scan(&refs).into_iter().map(|l| l.kind).collect();
+        assert_eq!(kinds, vec!["Forbidden File", "AWS Access Key", "High Entropy Secret"]);
+    }
+}

@@ -3,6 +3,7 @@ use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
     crossterm::{
+        cursor,
         event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
         execute,
         style::Stylize,
@@ -19,10 +20,19 @@ use std::{
     io::{self, BufRead, BufReader},
 };
 
-/// Git redirects hook stdin, so the terminal is opened directly
-/// (crossterm reads keyboard events from /dev/tty when stdin is not a tty).
 const TTY: &str = if cfg!(windows) { "CONOUT$" } else { "/dev/tty" };
 const TTY_IN: &str = if cfg!(windows) { "CONIN$" } else { "/dev/tty" };
+
+struct TermGuard;
+
+impl Drop for TermGuard {
+    fn drop(&mut self) {
+        let _ = terminal::disable_raw_mode();
+        if let Ok(mut tty) = File::options().write(true).open(TTY) {
+            let _ = execute!(tty, LeaveAlternateScreen, cursor::Show);
+        }
+    }
+}
 
 /// Red blocking alert for detected secret leaks.
 pub fn alert(leaks: &[Leak]) {
@@ -43,40 +53,71 @@ pub fn prompt(msg: &str) -> io::Result<String> {
 
 /// Shisa Kanko review: one hunk at a time, advancing only after active attestation. `false` = aborted.
 pub fn review(flagged: &[Flagged]) -> io::Result<bool> {
-    let tty = File::options()
-        .write(true)
-        .open(TTY)
-        .map_err(|e| io::Error::other(format!("no terminal available for review ({TTY}: {e})")))?;
+    let tty = File::options().write(true).open(TTY).map_err(|_| {
+        io::Error::other("no interactive terminal available (IDE/GUI commits are not supported - run 'git commit' from a terminal)")
+    })?;
     let mut term = Terminal::new(CrosstermBackend::new(tty))?;
+    let _guard = TermGuard;
     terminal::enable_raw_mode()?;
     execute!(term.backend_mut(), EnterAlternateScreen)?;
-    let done = session(&mut term, flagged);
-    terminal::disable_raw_mode()?;
-    execute!(term.backend_mut(), LeaveAlternateScreen)?;
-    term.show_cursor()?;
-    done
+    session(&mut term, flagged)
+}
+
+fn byte_at(s: &str, char_idx: usize) -> usize {
+    s.char_indices().nth(char_idx).map_or(s.len(), |(i, _)| i)
 }
 
 fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> io::Result<bool> {
-    let (mut i, mut scroll, mut input, mut seen, mut msg) = (0, 0u16, String::new(), HashSet::new(), String::new());
+    let (mut i, mut scroll, mut pos) = (0, 0u16, 0usize);
+    let (mut input, mut seen, mut msg) = (String::new(), HashSet::new(), String::new());
     while let Some(fl) = flagged.get(i) {
-        term.draw(|f| draw(f, fl, (i + 1, flagged.len()), &input, scroll, &msg))?;
+        let max_scroll = fl.hunk.lines.len().saturating_sub(1) as u16;
+        term.draw(|f| draw(f, fl, (i + 1, flagged.len()), &input, pos, scroll, &msg))?;
         let Event::Key(k) = event::read()? else { continue };
         if k.kind != KeyEventKind::Press {
             continue;
         }
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let len = input.chars().count();
         match k.code {
             KeyCode::Esc => return Ok(false),
             KeyCode::Char('c') if ctrl => return Ok(false),
-            KeyCode::Char(c) if !ctrl => input.push(c),
-            KeyCode::Backspace => _ = input.pop(),
+            KeyCode::Char('u') if ctrl => {
+                input.clear();
+                pos = 0;
+            }
+            KeyCode::Char('w') if ctrl => {
+                let end = byte_at(&input, pos);
+                let trimmed = input[..end].trim_end();
+                let start = trimmed.rfind(char::is_whitespace).map_or(0, |idx| idx + 1);
+                input.replace_range(start..end, "");
+                pos = input[..start].chars().count();
+            }
+            KeyCode::Char(c) if !ctrl => {
+                input.insert(byte_at(&input, pos), c);
+                pos += 1;
+            }
+            KeyCode::Backspace if pos > 0 => {
+                let (s, e) = (byte_at(&input, pos - 1), byte_at(&input, pos));
+                input.replace_range(s..e, "");
+                pos -= 1;
+            }
+            KeyCode::Delete if pos < len => {
+                let (s, e) = (byte_at(&input, pos), byte_at(&input, pos + 1));
+                input.replace_range(s..e, "");
+            }
+            KeyCode::Left => pos = pos.saturating_sub(1),
+            KeyCode::Right => pos = (pos + 1).min(len),
+            KeyCode::Home => pos = 0,
+            KeyCode::End => pos = len,
             KeyCode::Up => scroll = scroll.saturating_sub(1),
-            KeyCode::Down => scroll += 1,
+            KeyCode::Down => scroll = (scroll + 1).min(max_scroll),
+            KeyCode::PageUp => scroll = scroll.saturating_sub(10),
+            KeyCode::PageDown => scroll = (scroll + 10).min(max_scroll),
             KeyCode::Enter => match attest::verify(&input, fl.hunk, &seen) {
                 Ok(phrase) => {
                     seen.insert(phrase);
-                    (i, scroll) = (i + 1, 0);
+                    (i, scroll, pos) = (i + 1, 0, 0);
                     msg.clear();
                     input.clear();
                 }
@@ -88,13 +129,15 @@ fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> 
     Ok(true)
 }
 
-fn draw(f: &mut Frame, fl: &Flagged, (n, total): (usize, usize), input: &str, scroll: u16, msg: &str) {
-    let [code, ask, field] = Layout::vertical([
-        Constraint::Fill(1),
-        Constraint::Length(fl.questions.len() as u16 + 2),
-        Constraint::Length(3),
-    ])
-    .areas(f.area());
+fn draw(f: &mut Frame, fl: &Flagged, (n, total): (usize, usize), input: &str, pos: usize, scroll: u16, msg: &str) {
+    let inner_w = f.area().width.saturating_sub(2).max(1) as usize;
+    let ask_h: u16 = fl
+        .questions
+        .iter()
+        .map(|q| (q.chars().count() + 2).div_ceil(inner_w) as u16)
+        .sum::<u16>()
+        + 2;
+    let [code, ask, field] = Layout::vertical([Constraint::Fill(1), Constraint::Length(ask_h), Constraint::Length(3)]).areas(f.area());
     let color = |l: &str| match l.chars().next() {
         Some('+') => Color::Green,
         Some('-') => Color::Red,
@@ -108,6 +151,7 @@ fn draw(f: &mut Frame, fl: &Flagged, (n, total): (usize, usize), input: &str, sc
     } else {
         Line::styled(msg, Color::Red)
     };
+    let hscroll = (pos + 1).saturating_sub(inner_w) as u16;
 
     f.render_widget(Paragraph::new(diff).scroll((scroll, 0)).block(Block::bordered().title(title)), code);
     f.render_widget(
@@ -117,12 +161,12 @@ fn draw(f: &mut Frame, fl: &Flagged, (n, total): (usize, usize), input: &str, sc
         ask,
     );
     f.render_widget(
-        Paragraph::new(input).block(
+        Paragraph::new(input).scroll((0, hscroll)).block(
             Block::bordered()
                 .title(hint)
-                .title_bottom(" Enter confirm | Esc abort | Up/Down scroll "),
+                .title_bottom(" Enter confirm | Esc abort | Up/Down scroll | Left/Right edit "),
         ),
         field,
     );
-    f.set_cursor_position((field.x + 1 + input.chars().count() as u16, field.y + 1));
+    f.set_cursor_position((field.x + 1 + (pos as u16).saturating_sub(hscroll), field.y + 1));
 }

@@ -45,10 +45,18 @@ pub struct Heuristics {
 
 impl Default for General {
     fn default() -> Self {
+        let ignored = [
+            "*.lock",
+            "package-lock.json",
+            "yarn.lock",
+            "pnpm-lock.yaml",
+            "*.min.js",
+            "*.min.css",
+        ];
         Self {
             risk_threshold: 50,
             min_attestation_words: 4,
-            ignore_paths: Globs::new(&[]),
+            ignore_paths: Globs::new(&ignored),
         }
     }
 }
@@ -100,5 +108,20 @@ impl Globs {
 
     pub fn matches(&self, path: &str) -> bool {
         self.0.is_match(path) || path.rsplit_once('/').is_some_and(|(_, name)| self.0.is_match(name))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_ignore_lockfiles_and_match_sensitive_paths() {
+        let cfg = Config::default();
+        assert!(cfg.general.ignore_paths.matches("Cargo.lock"));
+        assert!(cfg.general.ignore_paths.matches("web/package-lock.json"));
+        assert!(!cfg.general.ignore_paths.matches("src/main.rs"));
+        assert!(cfg.heuristics.sensitive_paths.matches("src/auth/login.rs"));
+        assert!(cfg.heuristics.sensitive_paths.matches("Dockerfile"));
     }
 }

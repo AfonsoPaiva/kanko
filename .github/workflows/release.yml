@@ -22,7 +22,12 @@ jobs:
       - run: rustup target add ${{ matrix.target }}
       - run: cargo build --release --locked --target ${{ matrix.target }}
       - shell: bash
-        run: tar czf kanko-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release kanko$([ "$RUNNER_OS" = Windows ] && echo .exe)
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a kanko-${{ matrix.target }}.zip ./target/${{ matrix.target }}/release/kanko.exe
+          else
+            tar czf kanko-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release kanko
+          fi
       - uses: softprops/action-gh-release@v2
         with:
-          files: kanko-${{ matrix.target }}.tar.gz
+          files: kanko-${{ matrix.target }}.*

@@ -35,29 +35,139 @@ pub fn hunks(cmd: &[&str]) -> io::Result<Vec<Hunk>> {
 }
 
 fn parse(diff: &str) -> Vec<Hunk> {
-    diff.split("\ndiff --git ")
-        .filter_map(|f| {
-            let plus = f.lines().find_map(|l| l.strip_prefix("+++ "))?.trim_end();
-            let file = if plus == "/dev/null" {
-                f.lines().find_map(|l| l.strip_prefix("--- "))?.trim_end()
-            } else {
-                plus
-            };
-            Some((file, f))
-        })
-        .flat_map(|(file, f)| {
-            f.split("\n@@ ").skip(1).map(move |h| {
-                let (head, body) = h.split_once('\n').unwrap_or((h, ""));
-                let start = head
-                    .split_once('+')
-                    .and_then(|(_, s)| s.split([',', ' ']).next()?.parse().ok())
-                    .unwrap_or(1);
-                Hunk {
-                    file: file.into(),
-                    start: start.max(1),
-                    lines: body.lines().map(String::from).collect(),
+    let (mut out, mut file, mut new_empty) = (Vec::new(), String::new(), false);
+    let (mut old_rem, mut new_rem) = (0usize, 0usize);
+    let mut cur: Option<Hunk> = None;
+
+    for line in diff.lines() {
+        if old_rem > 0 || new_rem > 0 {
+            if let Some(h) = cur.as_mut() {
+                h.lines.push(line.to_owned());
+            }
+            match line.as_bytes().first() {
+                Some(b'+') => new_rem = new_rem.saturating_sub(1),
+                Some(b'-') => old_rem = old_rem.saturating_sub(1),
+                Some(b'\\') => {}
+                _ => {
+                    old_rem = old_rem.saturating_sub(1);
+                    new_rem = new_rem.saturating_sub(1);
                 }
-            })
-        })
-        .collect()
+            }
+            if old_rem == 0 && new_rem == 0 {
+                out.extend(cur.take());
+            }
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("diff --git ") {
+            if new_empty && !file.is_empty() {
+                out.push(Hunk {
+                    file: file.clone(),
+                    start: 1,
+                    lines: vec!["+".into()],
+                });
+            }
+            file = split_diff_path(rest).to_owned();
+            new_empty = false;
+        } else if line.starts_with("new file mode ") {
+            new_empty = true;
+        } else if let Some(p) = line.strip_prefix("+++ ").map(str::trim_end)
+            && p != "/dev/null"
+        {
+            file = p.to_owned();
+        } else if let Some(p) = line.strip_prefix("--- ").map(str::trim_end)
+            && p != "/dev/null"
+            && file.is_empty()
+        {
+            file = p.to_owned();
+        } else if let Some(rest) = line.strip_prefix("@@ ") {
+            new_empty = false;
+            let (o, (start, n)) = parse_header(rest);
+            (old_rem, new_rem) = (o, n);
+            cur = Some(Hunk {
+                file: file.clone(),
+                start: start.max(1),
+                lines: Vec::new(),
+            });
+            if old_rem == 0 && new_rem == 0 {
+                out.extend(cur.take());
+            }
+        }
+    }
+    if let Some(h) = cur {
+        out.push(h);
+    } else if new_empty && !file.is_empty() {
+        out.push(Hunk {
+            file,
+            start: 1,
+            lines: vec!["+".into()],
+        });
+    }
+    out
+}
+
+fn split_diff_path(rest: &str) -> &str {
+    let half = rest.len() / 2;
+    if rest.as_bytes().get(half) == Some(&b' ') && rest[..half] == rest[half + 1..] {
+        &rest[..half]
+    } else {
+        rest.split_whitespace().last().unwrap_or("")
+    }
+}
+
+fn parse_header(head: &str) -> (usize, (usize, usize)) {
+    let mut parts = head.split_whitespace();
+    let old = parts
+        .next()
+        .and_then(|s| s.strip_prefix('-'))
+        .map(parse_range)
+        .map_or(0, |(_, c)| c);
+    let new = parts.next().and_then(|s| s.strip_prefix('+')).map(parse_range).unwrap_or((1, 0));
+    (old, new)
+}
+
+fn parse_range(s: &str) -> (usize, usize) {
+    match s.split_once(',') {
+        Some((a, b)) => (a.parse().unwrap_or(1), b.parse().unwrap_or(0)),
+        None => (s.parse().unwrap_or(1), 1),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_empty_new_file_and_embedded_diff_text() {
+        let diff = "\
+diff --git .env .env
+new file mode 100644
+index 0000000..e69de29
+diff --git doc.md doc.md
+index 111..222 100644
+--- doc.md
++++ doc.md
+@@ -1,1 +1,3 @@
+ keep
++diff --git fake fake
++@@ -1 +1 @@
+diff --git old.rs old.rs
+deleted file mode 100644
+--- old.rs
++++ /dev/null
+@@ -1,2 +0,0 @@
+-line1
+-line2
+";
+        let hunks = parse(diff);
+        assert_eq!(hunks.len(), 3);
+        assert_eq!(hunks[0].file, ".env");
+        assert_eq!(hunks[0].added().count(), 1);
+        assert_eq!(hunks[1].file, "doc.md");
+        assert_eq!(
+            hunks[1].added().collect::<Vec<_>>(),
+            vec![(2, "diff --git fake fake"), (3, "@@ -1 +1 @@")]
+        );
+        assert_eq!(hunks[2].file, "old.rs");
+        assert_eq!(hunks[2].changed().collect::<Vec<_>>(), vec!["line1", "line2"]);
+    }
 }

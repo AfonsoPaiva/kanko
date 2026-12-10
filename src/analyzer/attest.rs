@@ -191,3 +191,24 @@ fn within_edits(a: &str, b: &str, max_d: usize) -> bool {
     }
     prev[b.len()] <= max_d
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blocks_cheats_and_accepts_synonyms_and_typos() {
+        let docker = Hunk {
+            file: "Dockerfile".into(),
+            start: 1,
+            lines: vec!["+FROM alpine:3.20".into(), "+RUN chmod 755 /app/run.sh".into()],
+        };
+        let seen = HashSet::new();
+        assert!(verify("iofjj siodpfjs iojfsojf oisjef", &docker, &seen).is_err());
+        assert!(verify("this changes some code to fix a bug", &docker, &seen).is_err());
+        assert!(verify("alpine chmod run", &docker, &seen).is_err());
+        assert!(verify("FROM alpine:3.20", &docker, &seen).is_err());
+        assert!(verify("builds container image and makes executables", &docker, &seen).is_ok());
+        assert!(verify("builds contaner image with permisions", &docker, &seen).is_ok());
+    }
+}

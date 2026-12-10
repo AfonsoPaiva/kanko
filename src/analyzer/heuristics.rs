@@ -77,3 +77,27 @@ pub fn assess(hunk: &Hunk) -> Flagged<'_> {
     }
     Flagged { hunk, score, questions }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scores_sensitive_keywords_and_deletions() {
+        let auth = Hunk {
+            file: "src/auth/guard.rs".into(),
+            start: 1,
+            lines: vec!["-let x = check().unwrap();".into()],
+        };
+        let fl = assess(&auth);
+        assert_eq!(fl.score, 80);
+        assert!(fl.questions.iter().any(|q| q.contains(".unwrap()")));
+
+        let benign = Hunk {
+            file: "src/note.rs".into(),
+            start: 1,
+            lines: vec!["+let n = 1;".into()],
+        };
+        assert_eq!(assess(&benign).score, 0);
+    }
+}
