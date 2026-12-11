@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>kanko</title>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Special+Gothic:wght@400&display=swap" rel="stylesheet">
@@ -20,14 +21,13 @@
     }
     html { scroll-behavior: smooth; }
     body, h1, h2, h3, p, a, li, td, th, button, span { font-family: "Special Gothic", sans-serif; font-weight: 400 !important; }
-    main { max-width: 720px; padding-block: 0 4rem; }
+    main { max-width: 860px; padding-block: 0 4rem; }
     section { padding-block: 3.5rem; margin: 0; }
     .hero { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.25rem; text-align: center; }
     .hero img { width: min(429px, 85vw); height: auto; }
     .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
     .actions a { display: inline-flex; align-items: center; gap: 0.5rem; }
-    .demo { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; border: 1px solid var(--pico-muted-border-color); color: var(--pico-muted-color); overflow: hidden; }
-    .demo video, .demo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .demo { width: 100%; height: auto; display: block; border: 1px solid var(--pico-muted-border-color); }
     .meta { color: var(--pico-muted-color); }
     table { margin-bottom: 0; }
     td:last-child { text-align: right; color: var(--pico-muted-color); }
@@ -44,9 +44,7 @@
     </section>
 
     <section id="details">
-      <div class="demo" id="demo">
-        <span><i class="bi bi-play-circle"></i> demo.mp4 / demo.gif</span>
-      </div>
+      <video class="demo" src="demo.mp4" width="2542" height="1340" autoplay loop muted playsinline controls></video>
     </section>
 
     <hr>
@@ -97,14 +95,6 @@
   </main>
 
   <script>
-    const demo = document.getElementById("demo");
-    const v = Object.assign(document.createElement("video"), { src: "demo.mp4", autoplay: true, loop: true, muted: true, playsInline: true, controls: true });
-    v.onloadeddata = () => demo.replaceChildren(v);
-    v.onerror = () => {
-      const g = Object.assign(document.createElement("img"), { src: "demo.gif", alt: "kanko demo" });
-      g.onload = () => demo.replaceChildren(g);
-    };
-
     fetch("https://api.github.com/repos/AfonsoPaiva/kanko/releases")
       .then(r => r.ok ? r.json() : [])
       .then(items => {
