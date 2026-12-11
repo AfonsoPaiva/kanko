@@ -24,11 +24,39 @@
 Inspired by Japan's *Shisa Kanko* (Pointing and Calling), Kanko intercepts `git commit` locally in milliseconds:
 
 - **Blocks secret leaks:** 80+ rules (AWS, GCP/Firebase, Proton/PGP, OpenAI, Anthropic, Stripe, GitHub, DB URIs, `.env`, private keys) plus Shannon entropy and custom `.kanko.secrets`.
-- **Filters by risk & AST:** trivial edits pass silently; risky changes (sensitive paths, SQL, `unsafe`/`.unwrap()`, `eval`/`chmod`/`sudo`, large diffs, AST nested loops, async, and network I/O) trigger review.
-- **Requires real attestation:** isolates flagged files one at a time in a TUI and checks that your summary actually references the diff (rejects gibberish, generic filler, and copy-paste).
+- **Filters by risk & AST:** trivial edits pass silently; risky changes open an interactive terminal review.
+- **Requires real attestation:** isolates flagged files one at a time and checks that your summary references the diff (rejects gibberish, filler, and copy-paste).
 - **Enforces in CI:** appends a patch-bound `Kanko-Verified` trailer on `prepare-commit-msg` so `kanko verify-ci` catches `--no-verify` bypasses.
 
-**Languages:** AST + Risk + Secrets for **Rust, TypeScript, JavaScript, Python, Go** | Risk + Secrets for any language.
+## Risk Scoring
+
+Every staged hunk is scored independently. Any hunk reaching **50+ points** (`risk_threshold`) flags its file for TUI review (grouped per file, capped to the top 5). Comments and doc files are skipped by heuristics; lockfiles are ignored by default.
+
+| Signal | Examples | Points |
+|---|---|---|
+| Secret leak | API keys, `.env`, private keys, high entropy | Block |
+| Sensitive path | `*auth/*`, `*migrations/*`, `Dockerfile`, `Cargo.toml`, `package.json` | +50 |
+| Large change | 30+ added lines (0 removed) or 30+ removed (0 added) | +40 |
+| Risky keyword | SQL, `unsafe`/`.unwrap()`, `eval(`, `chmod`/`sudo` | +30 each |
+| AST structure | Nested loops, async/concurrency, network I/O | +25 |
+
+## Support
+
+| Language / Tool | Secrets | Risk | AST |
+|---|---|---|---|
+| ![Rust](https://img.shields.io/badge/Rust-111?style=flat-square&logo=rust&logoColor=fff) | Yes | Yes | Yes |
+| ![TypeScript](https://img.shields.io/badge/TypeScript-111?style=flat-square&logo=typescript&logoColor=fff) ![JavaScript](https://img.shields.io/badge/JavaScript-111?style=flat-square&logo=javascript&logoColor=fff) | Yes | Yes | Yes |
+| ![Python](https://img.shields.io/badge/Python-111?style=flat-square&logo=python&logoColor=fff) | Yes | Yes | Yes |
+| ![Go](https://img.shields.io/badge/Go-111?style=flat-square&logo=go&logoColor=fff) | Yes | Yes | Yes |
+| ![C](https://img.shields.io/badge/C-111?style=flat-square&logo=c&logoColor=fff) ![Ruby](https://img.shields.io/badge/Ruby-111?style=flat-square&logo=ruby&logoColor=fff) ![Shell](https://img.shields.io/badge/Shell-111?style=flat-square&logo=gnubash&logoColor=fff) ![Docker](https://img.shields.io/badge/Docker-111?style=flat-square&logo=docker&logoColor=fff) + any text | Yes | Yes | - |
+| ![Markdown](https://img.shields.io/badge/Docs_(.md/.txt)-111?style=flat-square&logo=markdown&logoColor=fff) | Yes | Ignored | - |
+
+![Git](https://img.shields.io/badge/Git_Hooks-111?style=flat-square&logo=git&logoColor=fff)
+![pre-commit](https://img.shields.io/badge/Husky_%2F_pre--commit-111?style=flat-square&logo=precommit&logoColor=fff)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-111?style=flat-square&logo=githubactions&logoColor=fff)
+![Linux](https://img.shields.io/badge/Linux-111?style=flat-square&logo=linux&logoColor=fff)
+![macOS](https://img.shields.io/badge/macOS-111?style=flat-square&logo=apple&logoColor=fff)
+![Windows](https://img.shields.io/badge/Windows-111?style=flat-square)
 
 ## Install
 
