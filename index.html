@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kanko</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Special+Gothic:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1/font/bootstrap-icons.min.css">
+  <style>
+    :root {
+      --pico-font-family: "Special Gothic", sans-serif;
+      --pico-font-weight: 400;
+      --pico-background-color: #fff;
+      --pico-color: #111;
+      --pico-muted-color: #666;
+      --pico-muted-border-color: #e5e5e5;
+    }
+    html { scroll-behavior: smooth; }
+    body, h1, h2, h3, p, a, li, td, th, button, span { font-family: "Special Gothic", sans-serif; font-weight: 400 !important; }
+    main { max-width: 720px; padding-block: 0 4rem; }
+    section { padding-block: 3.5rem; margin: 0; }
+    .hero { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.25rem; text-align: center; }
+    .hero img { width: min(429px, 85vw); height: auto; }
+    .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
+    .actions a { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .demo { width: 100%; aspect-ratio: 16 / 9; display: grid; place-items: center; border: 1px solid var(--pico-muted-border-color); color: var(--pico-muted-color); overflow: hidden; }
+    .demo video, .demo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .meta { color: var(--pico-muted-color); }
+    table { margin-bottom: 0; }
+    td:last-child { text-align: right; color: var(--pico-muted-color); }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="hero">
+      <img src="logo.png" alt="kanko" width="429" height="95">
+      <div class="actions">
+        <a href="https://github.com/AfonsoPaiva/kanko/releases/tag/v0.2.0" role="button" class="contrast"><i class="bi bi-download"></i> Download</a>
+        <a href="#details" role="button" class="outline contrast"><i class="bi bi-arrow-down"></i> Details</a>
+      </div>
+    </section>
+
+    <section id="details">
+      <div class="demo" id="demo">
+        <span><i class="bi bi-play-circle"></i> demo.mp4 / demo.gif</span>
+      </div>
+    </section>
+
+    <hr>
+
+    <section>
+      <h2>What it does</h2>
+      <p>A local Git hook in Rust that breaks autopilot commits — no paid AI, no cloud.</p>
+      <ul>
+        <li>Blocks leaked secrets with 80+ rules and Shannon entropy before commit.</li>
+        <li>Scores diff risk with AST analysis and isolates critical hunks one at a time.</li>
+        <li>Requires a short explanation grounded in the actual diff before committing.</li>
+        <li>Signs verified commits with a patch-bound trailer for CI checks.</li>
+      </ul>
+    </section>
+
+    <hr>
+
+    <section>
+      <h2>Languages</h2>
+      <p class="meta">AST + Risk + Secrets</p>
+      <ul>
+        <li>Rust</li>
+        <li>TypeScript / JavaScript</li>
+        <li>Python</li>
+        <li>Go</li>
+      </ul>
+      <p class="meta">Risk + Secrets</p>
+      <p>C, C++, Ruby, Shell, SQL, Dockerfile, JSON, YAML, and any text-based language.</p>
+    </section>
+
+    <hr>
+
+    <section id="releases">
+      <h2>Releases</h2>
+      <table>
+        <tbody id="release-list">
+          <tr>
+            <td><a href="https://github.com/AfonsoPaiva/kanko/releases/tag/v0.2.0">v0.2.0 <i class="bi bi-box-arrow-up-right"></i></a></td>
+            <td>latest</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <hr>
+
+    <p class="meta"><a href="https://github.com/AfonsoPaiva/kanko">github.com/AfonsoPaiva/kanko</a> · MIT</p>
+  </main>
+
+  <script>
+    const demo = document.getElementById("demo");
+    const v = Object.assign(document.createElement("video"), { src: "demo.mp4", autoplay: true, loop: true, muted: true, playsInline: true, controls: true });
+    v.onloadeddata = () => demo.replaceChildren(v);
+    v.onerror = () => {
+      const g = Object.assign(document.createElement("img"), { src: "demo.gif", alt: "kanko demo" });
+      g.onload = () => demo.replaceChildren(g);
+    };
+
+    fetch("https://api.github.com/repos/AfonsoPaiva/kanko/releases")
+      .then(r => r.ok ? r.json() : [])
+      .then(items => {
+        if (!items.length) return;
+        document.getElementById("release-list").innerHTML = items.map((r, i) =>
+          `<tr><td><a href="${r.html_url}">${r.tag_name} <i class="bi bi-box-arrow-up-right"></i></a></td><td>${i ? r.published_at.slice(0, 10) : "latest"}</td></tr>`
+        ).join("");
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
