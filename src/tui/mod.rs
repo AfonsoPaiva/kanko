@@ -95,7 +95,9 @@ fn session(term: &mut Terminal<CrosstermBackend<File>>, flagged: &[Flagged]) -> 
             KeyCode::Char('w') if ctrl => {
                 let end = byte_at(&input, pos);
                 let trimmed = input[..end].trim_end();
-                let start = trimmed.rfind(char::is_whitespace).map_or(0, |idx| idx + 1);
+                let start = trimmed
+                    .rfind(char::is_whitespace)
+                    .map_or(0, |idx| idx + trimmed[idx..].chars().next().map_or(1, char::len_utf8));
                 input.replace_range(start..end, "");
                 pos = input[..start].chars().count();
             }

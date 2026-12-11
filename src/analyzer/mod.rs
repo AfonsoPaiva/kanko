@@ -26,7 +26,7 @@ pub fn analyze(hunks: &[Hunk]) -> (Vec<Leak>, Vec<Flagged>) {
     {
         if let Some(prev) = grouped.iter_mut().find(|g| g.hunk.file == fl.hunk.file) {
             prev.score = prev.score.max(fl.score);
-            prev.hunk.lines.push(format!("--- {}:{} ---", fl.hunk.file, fl.hunk.start));
+            prev.hunk.lines.push(format!("=== {}:{} ===", fl.hunk.file, fl.hunk.start));
             prev.hunk.lines.extend(fl.hunk.lines);
             for q in fl.questions {
                 if !prev.questions.contains(&q) {

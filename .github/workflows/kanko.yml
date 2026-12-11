@@ -9,5 +9,4 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: cargo install --locked --path .
-      - run: kanko verify-ci --base origin/${{ github.base_ref }}
+      - run: cargo run --locked -- verify-ci --base origin/${{ github.base_ref }}
