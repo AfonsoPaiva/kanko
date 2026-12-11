@@ -1,16 +1,34 @@
-# Kanko
+<div align="center">
 
-Human Attention Protocol (*Shisa Kanko* / Pointing and Calling) for Git commits.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+  <img src="assets/logo.png" alt="kanko" width="340">
+</picture>
 
-Kanko is a fast, 100% local Rust CLI and Git hook that blocks leaked secrets and interrupts autopilot commits by isolating high-risk hunks one at a time in a terminal UI, requiring a brief explanation grounded in the actual diff before committing.
+<br><br>
 
-## Features
+**Stop committing on autopilot.** A fast, 100% local Rust Git hook for active human code review, with no cloud and no paid AI.
 
-- **Secret leak blocking:** 80+ built-in rules (AWS, GCP/Firebase, Proton/PGP, OpenAI, Anthropic, Stripe, GitHub, DB URIs, private keys, `.env`, keystores) plus Shannon entropy detection and custom `.kanko.secrets` rules.
-- **Smart risk scoring + AST:** Trivial edits pass silently in milliseconds. Uses `tree-sitter` (Rust, TypeScript/JS, Python, Go) to ignore comments/strings and detect structural risks (nested loops, async/concurrency, network I/O) alongside sensitive files, large changes, SQL, `unsafe`/`.unwrap()`, and `eval`/`chmod`/`sudo`.
-- **Low-fatigue review:** Groups hunks per file, caps prompts to the top highest-risk files (`max_review_hunks`), and chains cleanly into existing shell hooks (Husky, `pre-commit`, custom scripts).
-- **Active attestation:** Rejects gibberish, generic filler, copy-pasted diff lines, and reused phrases; verifies your explanation references what the hunk actually changes.
-- **CI enforcement:** Appends a patch-bound `Kanko-Verified` trailer on `prepare-commit-msg` so `kanko verify-ci` catches commits pushed with `--no-verify`.
+[![Release](https://img.shields.io/github/v/release/AfonsoPaiva/kanko?style=flat-square&color=111)](https://github.com/AfonsoPaiva/kanko/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/AfonsoPaiva/kanko/ci.yml?style=flat-square&label=ci)](https://github.com/AfonsoPaiva/kanko/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/web-site-111?style=flat-square)](https://afonsopaiva.github.io/kanko/)
+[![Rust](https://img.shields.io/badge/rust-1.88%2B-111?style=flat-square)](https://www.rust-lang.org)
+[![License](https://img.shields.io/github/license/AfonsoPaiva/kanko?style=flat-square&color=111)](LICENSE)
+
+</div>
+
+---
+
+## How it works
+
+Inspired by Japan's *Shisa Kanko* (Pointing and Calling), Kanko intercepts `git commit` locally in milliseconds:
+
+- **Blocks secret leaks:** 80+ rules (AWS, GCP/Firebase, Proton/PGP, OpenAI, Anthropic, Stripe, GitHub, DB URIs, `.env`, private keys) plus Shannon entropy and custom `.kanko.secrets`.
+- **Filters by risk & AST:** trivial edits pass silently; risky changes (sensitive paths, SQL, `unsafe`/`.unwrap()`, `eval`/`chmod`/`sudo`, large diffs, AST nested loops, async, and network I/O) trigger review.
+- **Requires real attestation:** isolates flagged files one at a time in a TUI and checks that your summary actually references the diff (rejects gibberish, generic filler, and copy-paste).
+- **Enforces in CI:** appends a patch-bound `Kanko-Verified` trailer on `prepare-commit-msg` so `kanko verify-ci` catches `--no-verify` bypasses.
+
+**Languages:** AST + Risk + Secrets for **Rust, TypeScript, JavaScript, Python, Go** | Risk + Secrets for any language.
 
 ## Install
 
@@ -18,48 +36,23 @@ Kanko is a fast, 100% local Rust CLI and Git hook that blocks leaked secrets and
 cargo install --git https://github.com/AfonsoPaiva/kanko
 ```
 
-Or download a prebuilt binary from [GitHub Releases](https://github.com/AfonsoPaiva/kanko/releases), or install from a local checkout:
+Prebuilt binaries for Linux, macOS, and Windows are available on [GitHub Releases](https://github.com/AfonsoPaiva/kanko/releases).
+
+## Usage
 
 ```bash
-cargo install --path .
+kanko init              # install or chain into existing shell hooks (Husky, pre-commit)
+kanko check --dry-run   # preview staged secrets and risk scores without opening the TUI
+kanko uninstall         # remove kanko hooks cleanly
 ```
 
-## Quickstart
+> Interactive review runs inside `git commit` from a terminal.
 
-```bash
-kanko init              # install pre-commit and prepare-commit-msg hooks
-kanko check --dry-run   # inspect staged secrets and risk scores without opening the TUI
-kanko uninstall         # remove kanko hooks
-```
+## Configuration & CI
 
-Once initialized, `git commit` runs Kanko automatically. *(Note: commits that trigger the TUI require an interactive terminal.)*
+Drop an optional `.kanko.toml` in your repo root (see [.kanko.toml.example](.kanko.toml.example)) to tune thresholds, ignore paths, entropy, or `strict_block`.
 
-## Configuration
-
-Optional `.kanko.toml` in the repository root (see [.kanko.toml.example](.kanko.toml.example)):
-
-```toml
-[general]
-risk_threshold = 50
-min_attestation_words = 4
-max_review_hunks = 5
-ignore_paths = ["*.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"]
-
-[secrets]
-enabled = true
-strict_block = true
-entropy_threshold = 4.5
-allowlist_patterns = []
-rules_file = ".kanko.secrets"
-
-[heuristics]
-large_addition_lines = 30
-sensitive_paths = ["*auth/*", "*migrations/*", "Dockerfile", "Cargo.toml", "package.json"]
-```
-
-## CI Verification
-
-Prevent `--no-verify` bypasses in pull requests:
+Verify pull requests in GitHub Actions:
 
 ```yaml
 - run: kanko verify-ci --base origin/${{ github.base_ref }}
@@ -67,4 +60,4 @@ Prevent `--no-verify` bypasses in pull requests:
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+[MIT](LICENSE)
