@@ -68,12 +68,13 @@ Prebuilt binaries for Linux, macOS, and Windows are available on [GitHub Release
 ## Usage
 
 ```bash
-kanko init              # install or chain into existing shell hooks (Husky, pre-commit)
-kanko check --dry-run   # preview staged secrets and risk scores without opening the TUI
-kanko uninstall         # remove kanko hooks cleanly
+kanko init                    # install hooks in TUI mode (chains into Husky, pre-commit)
+kanko init --mode commit-msg  # validate the commit message directly (no TUI)
+kanko check --dry-run         # preview staged secrets and risk scores without opening the TUI
+kanko uninstall               # remove kanko hooks cleanly
 ```
 
-> Interactive review runs inside `git commit` from a terminal.
+> Use `--mode commit-msg` (or `mode = "commit-msg"` in `.kanko.toml`) to validate commit messages without showing code or needing an interactive terminal.
 
 ## Configuration & CI
 

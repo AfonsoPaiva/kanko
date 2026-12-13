@@ -1,6 +1,11 @@
+use crate::config::Mode;
 use std::{fs, io, path::PathBuf};
 
-const HOOKS: [(&str, &str); 2] = [("pre-commit", "check"), ("prepare-commit-msg", "trailer \"$1\"")];
+const HOOKS: [(&str, &str); 3] = [
+    ("pre-commit", "check"),
+    ("prepare-commit-msg", "trailer \"$1\""),
+    ("commit-msg", "msg \"$1\""),
+];
 
 fn hooks_dir() -> io::Result<PathBuf> {
     Ok(PathBuf::from(super::git(&["rev-parse", "--git-path", "hooks"])?.trim()))
@@ -11,13 +16,19 @@ fn is_kanko_line(line: &str) -> bool {
 }
 
 /// Install or safely chain kanko into existing shell hooks (Husky, pre-commit, custom scripts).
-pub fn install() -> io::Result<PathBuf> {
+pub fn install(mode: Option<Mode>) -> io::Result<PathBuf> {
     let dir = hooks_dir()?;
     fs::create_dir_all(&dir)?;
     let exe = std::env::current_exe()?.to_string_lossy().replace('\\', "/");
+    let flag = match mode {
+        Some(Mode::Tui) => " --mode tui",
+        Some(Mode::CommitMsg) => " --mode commit-msg",
+        None => "",
+    };
     for (name, cmd) in HOOKS {
         let path = dir.join(name);
-        let snippet = format!("'{exe}' {cmd} || exit 1 # kanko");
+        let extra = if name == "prepare-commit-msg" { "" } else { flag };
+        let snippet = format!("'{exe}' {cmd}{extra} || exit 1 # kanko");
         let content = match fs::read_to_string(&path) {
             Ok(existing) => {
                 let mut lines: Vec<&str> = existing.lines().filter(|l| !is_kanko_line(l)).collect();

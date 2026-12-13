@@ -1,4 +1,5 @@
 [general]
+mode = "tui"                     # "tui" (interactive review) or "commit-msg" (validate commit message, no TUI)
 risk_threshold = 50
 min_attestation_words = 4
 max_review_hunks = 5             # Cap prompts on large refactors (0 = unlimited)

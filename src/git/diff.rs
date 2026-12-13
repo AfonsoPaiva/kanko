@@ -35,6 +35,28 @@ pub fn hunks(cmd: &[&str]) -> io::Result<Vec<Hunk>> {
     Ok(parse(&super::git(&args)?))
 }
 
+/// Staged + unstaged + untracked hunks (for live editor diagnostics).
+pub fn working() -> io::Result<Vec<Hunk>> {
+    let mut out = hunks(&["diff", "HEAD"]).or_else(|_| hunks(&["diff", "--cached"]))?;
+    let untracked = super::git(&["-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"])?;
+    for file in untracked.lines().filter(|l| !l.is_empty()) {
+        let Ok(bytes) = std::fs::read(file) else { continue };
+        if bytes.len() > 262_144 {
+            continue;
+        }
+        let lines = match std::str::from_utf8(&bytes) {
+            Ok(s) if !s.is_empty() => s.lines().map(|l| format!("+{l}")).collect(),
+            _ => vec!["+".into()],
+        };
+        out.push(Hunk {
+            file: file.to_owned(),
+            start: 1,
+            lines,
+        });
+    }
+    Ok(out)
+}
+
 fn parse(diff: &str) -> Vec<Hunk> {
     let (mut out, mut file, mut new_empty) = (Vec::new(), String::new(), false);
     let (mut old_rem, mut new_rem) = (0usize, 0usize);

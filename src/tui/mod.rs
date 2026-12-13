@@ -17,7 +17,7 @@ use ratatui::{
 use std::{
     collections::HashSet,
     fs::File,
-    io::{self, BufRead, BufReader},
+    io::{self, BufRead, BufReader, IsTerminal},
 };
 
 const TTY: &str = if cfg!(windows) { "CONOUT$" } else { "/dev/tty" };
@@ -34,13 +34,22 @@ impl Drop for TermGuard {
     }
 }
 
-/// Red blocking alert for detected secret leaks.
+/// Blocking alert for detected secret leaks (plain text when stderr is not a TTY).
 pub fn alert(leaks: &[Leak]) {
-    eprintln!("\n{}\n", " KANKO: POTENTIAL SECRET LEAK - COMMIT BLOCKED ".white().on_red().bold());
-    for l in leaks {
-        eprintln!("  {} {}:{}", format!("[{}]", l.kind).red().bold(), l.file, l.line);
+    if io::stderr().is_terminal() {
+        eprintln!("\n{}\n", " KANKO: POTENTIAL SECRET LEAK - COMMIT BLOCKED ".white().on_red().bold());
+        for l in leaks {
+            eprintln!("  {} {}:{}", format!("[{}]", l.kind).red().bold(), l.file, l.line);
+        }
+        eprintln!("\n{}\n", "Remove the secret or move it to environment variables.".red());
+    } else {
+        let list = leaks
+            .iter()
+            .map(|l| format!("[{}] {}:{}", l.kind, l.file, l.line))
+            .collect::<Vec<_>>()
+            .join(", ");
+        eprintln!("kanko: secret leak blocked - {list}");
     }
-    eprintln!("\n{}\n", "Remove the secret or move it to environment variables.".red());
 }
 
 /// Read one line typed on the terminal.
@@ -49,6 +58,10 @@ pub fn prompt(msg: &str) -> io::Result<String> {
     let mut line = String::new();
     BufReader::new(File::open(TTY_IN)?).read_line(&mut line)?;
     Ok(line.trim().to_owned())
+}
+
+pub fn has_tty() -> bool {
+    File::options().write(true).open(TTY).is_ok()
 }
 
 /// Shisa Kanko review: one file at a time, advancing only after active attestation. `false` = aborted.

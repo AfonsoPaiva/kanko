@@ -1,0 +1,46 @@
+{
+  "name": "kanko-git",
+  "displayName": "Kanko Git",
+  "description": "Human Attention Protocol for Git commits: secret leak alerts, risk diagnostics, and native review.",
+  "version": "0.2.0",
+  "publisher": "paiva01",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://afonsopaiva.github.io/kanko/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AfonsoPaiva/kanko.git",
+    "directory": "vscode-extension"
+  },
+  "bugs": {
+    "url": "https://github.com/AfonsoPaiva/kanko/issues"
+  },
+  "galleryBanner": {
+    "color": "#111111",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["SCM Providers", "Linters"],
+  "keywords": ["git", "hooks", "secrets", "code-review", "security", "pre-commit"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "kanko.menu", "title": "Kanko: Configure" },
+      { "command": "kanko.review", "title": "Kanko: Review Changes" },
+      { "command": "kanko.switchMode", "title": "Kanko: Switch Mode (TUI / commit-msg)" }
+    ],
+    "configuration": {
+      "title": "Kanko",
+      "properties": {
+        "kanko.binaryPath": {
+          "type": "string",
+          "default": "kanko",
+          "description": "Path to the kanko CLI binary."
+        }
+      }
+    }
+  }
+}

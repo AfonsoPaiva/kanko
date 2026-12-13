@@ -17,9 +17,18 @@ pub struct Config {
     pub heuristics: Heuristics,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    #[default]
+    Tui,
+    CommitMsg,
+}
+
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct General {
+    pub mode: Mode,
     pub risk_threshold: u32,
     pub min_attestation_words: usize,
     pub max_review_hunks: usize,
@@ -55,6 +64,7 @@ impl Default for General {
             "*.min.css",
         ];
         Self {
+            mode: Mode::Tui,
             risk_threshold: 50,
             min_attestation_words: 4,
             max_review_hunks: 5,

@@ -4,6 +4,7 @@ use std::{fs, sync::LazyLock};
 
 const BUILTIN: &str = include_str!("../../rules/secrets.rules");
 
+#[derive(serde::Serialize)]
 pub struct Leak {
     pub file: String,
     pub line: usize,

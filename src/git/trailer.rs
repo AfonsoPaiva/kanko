@@ -1,10 +1,14 @@
 use super::{diff::Hunk, git};
-use std::{fs, io, path::PathBuf};
+use std::{fs, io, path::PathBuf, thread, time::Duration};
 
 const KEY: &str = "Kanko-Verified";
 
+fn git_path(name: &str) -> io::Result<PathBuf> {
+    Ok(PathBuf::from(git(&["rev-parse", "--git-path", name])?.trim()))
+}
+
 fn state() -> io::Result<PathBuf> {
-    Ok(PathBuf::from(git(&["rev-parse", "--git-path", "kanko-verified"])?.trim()))
+    git_path("kanko-verified")
 }
 
 /// Stable 12-hex FNV-1a hash of the diff's changed lines (survives git rebase).
@@ -30,6 +34,64 @@ pub fn save(summary: Option<String>) -> io::Result<()> {
         Some(s) => fs::write(path, format!("{}\n{KEY}: {s}", git(&["write-tree"])?.trim())),
         None => Ok(_ = fs::remove_file(path)),
     }
+}
+
+/// True if a saved attestation already matches the exact staged tree.
+pub fn is_staged_verified() -> io::Result<bool> {
+    let Ok(saved) = fs::read_to_string(state()?) else {
+        return Ok(false);
+    };
+    let (tree, _) = saved.split_once('\n').unwrap_or_default();
+    Ok(!tree.is_empty() && tree == git(&["write-tree"])?.trim())
+}
+
+/// Handshake with an active editor extension (VS Code) when running without a TTY.
+/// Returns `None` if no editor responds within 2s, `Some(true)` if verified, `Some(false)` if cancelled.
+pub fn wait_for_editor() -> io::Result<Option<bool>> {
+    let (editor, pending, reviewing) = (git_path("kanko-editor")?, git_path("kanko-pending")?, git_path("kanko-reviewing")?);
+    if !editor.exists() {
+        return Ok(None);
+    }
+    let _ = fs::remove_file(&reviewing);
+    fs::write(&pending, git(&["write-tree"])?.trim())?;
+    for _ in 0..40 {
+        if reviewing.exists() || !pending.exists() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    if !reviewing.exists() && pending.exists() {
+        let _ = fs::remove_file(&pending);
+        let _ = fs::remove_file(&editor);
+        return Ok(None);
+    }
+    for _ in 0..6000 {
+        if !reviewing.exists() {
+            let ok = is_staged_verified()?;
+            if !ok {
+                eprintln!("kanko: review cancelled");
+            }
+            return Ok(Some(ok));
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    let _ = fs::remove_file(&reviewing);
+    Ok(Some(false))
+}
+
+/// Append a `Kanko-Verified` trailer directly into a commit message file.
+pub fn append(msg_file: &str, summary: &str) -> io::Result<()> {
+    let trailer = format!("{KEY}: {summary}");
+    git(&[
+        "interpret-trailers",
+        "--in-place",
+        "--if-exists",
+        "replace",
+        "--trailer",
+        &trailer,
+        msg_file,
+    ])?;
+    Ok(())
 }
 
 /// prepare-commit-msg: append the saved trailer if it matches the tree being committed.
