@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Special+Gothic:wght@400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css">
   <style>
     :root {
       --pico-font-family: "Special Gothic", sans-serif;
@@ -20,17 +21,29 @@
       --pico-muted-border-color: #e5e5e5;
     }
     html { scroll-behavior: smooth; }
-    body, h1, h2, h3, p, a, li, td, th, button, span { font-family: "Special Gothic", sans-serif; font-weight: 400 !important; }
+    body, h1, h2, h3, p, a, li, td, th, button, span, summary, figcaption { font-family: "Special Gothic", sans-serif; font-weight: 400 !important; }
+    .ti { font-size: 1.15em; line-height: 1; }
     main { max-width: 860px; padding-block: 0 4rem; }
     section { padding-block: 3.5rem; margin: 0; }
     .hero { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.25rem; text-align: center; }
     .hero img { width: min(429px, 85vw); height: auto; }
-    .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; }
-    .actions a { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; align-items: center; }
+    .actions > a, .actions details.dropdown > summary { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; }
+    .actions details.dropdown > summary::after { margin-inline-start: 0; transform: none; }
+    .actions details.dropdown { margin: 0; text-align: left; }
+    .actions details.dropdown > ul { min-width: 100%; width: max-content; }
+    .actions details.dropdown > ul a { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+    .demos { display: grid; gap: 2.5rem; }
+    .demos figure { margin: 0; }
+    .demos figcaption { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0 0 0.6rem; color: var(--pico-muted-color); }
     .demo { width: 100%; height: auto; display: block; border: 1px solid var(--pico-muted-border-color); }
     .meta { color: var(--pico-muted-color); }
     table { margin-bottom: 0; }
-    td:last-child { text-align: right; color: var(--pico-muted-color); }
+    .langs th:not(:first-child), .langs td:not(:first-child) { text-align: center; }
+    .langs td { vertical-align: middle; }
+    .langs + p { margin: 0.75rem 0 0; }
+    .icons { display: inline-flex; flex-wrap: wrap; gap: 0.85rem; align-items: center; font-size: 1.5rem; line-height: 1; }
+    #releases td:last-child { text-align: right; color: var(--pico-muted-color); }
   </style>
 </head>
 <body>
@@ -38,25 +51,38 @@
     <section class="hero">
       <img src="logo.png" alt="kanko" width="429" height="95">
       <div class="actions">
-        <a href="https://github.com/AfonsoPaiva/kanko/releases/tag/v0.2.0" role="button" class="contrast"><i class="bi bi-download"></i> Download</a>
-        <a href="#details" role="button" class="outline contrast"><i class="bi bi-arrow-down"></i> Details</a>
+        <details class="dropdown">
+          <summary role="button" class="contrast"><i class="ti ti-download"></i> Download</summary>
+          <ul>
+            <li><a href="https://marketplace.visualstudio.com/items?itemName=paiva01.kanko-git" target="_blank" rel="noopener"><i class="ti ti-brand-vscode"></i> VS Code</a></li>
+            <li><a href="https://github.com/AfonsoPaiva/kanko/releases/tag/v1.0.0" target="_blank" rel="noopener"><i class="ti ti-brand-github"></i> GitHub</a></li>
+          </ul>
+        </details>
+        <a href="#details" role="button" class="outline contrast"><i class="ti ti-arrow-down"></i> Details</a>
       </div>
     </section>
 
-    <section id="details">
-      <video class="demo" src="demo.mp4" width="2542" height="1340" autoplay loop muted playsinline controls></video>
+    <section id="details" class="demos">
+      <figure>
+        <figcaption><i class="ti ti-brand-vscode"></i> VS Code</figcaption>
+        <img class="demo" src="demo-kanko-vscode.gif" alt="Kanko VS Code demo" width="1080" height="575">
+      </figure>
+      <figure>
+        <figcaption><i class="ti ti-terminal-2"></i> TUI</figcaption>
+        <img class="demo" src="demo-kanko-tui.gif" alt="Kanko TUI demo" width="1080" height="575">
+      </figure>
     </section>
 
     <hr>
 
     <section>
       <h2>What it does</h2>
-      <p>A local Git hook in Rust that breaks autopilot commits — no paid AI, no cloud.</p>
+      <p>A local Git hook in Rust that stops secret leaks and autopilot commits. No cloud, no paid AI.</p>
       <ul>
-        <li>Blocks leaked secrets with 80+ rules and Shannon entropy before commit.</li>
-        <li>Scores diff risk with AST analysis and isolates critical hunks one at a time.</li>
-        <li>Requires a short explanation grounded in the actual diff before committing.</li>
-        <li>Signs verified commits with a patch-bound trailer for CI checks.</li>
+        <li>Blocks credentials and private keys before commit with 80+ rules and Shannon entropy.</li>
+        <li>Scores staged diffs with AST and risk rules; trivial edits pass silently.</li>
+        <li>Choose your mode: interactive pre-commit review or direct commit-message validation with zero popups.</li>
+        <li>Verifies your explanation against the actual diff and signs the commit for CI checks.</li>
       </ul>
     </section>
 
@@ -64,15 +90,37 @@
 
     <section>
       <h2>Languages</h2>
-      <p class="meta">AST + Risk + Secrets</p>
-      <ul>
-        <li>Rust</li>
-        <li>TypeScript / JavaScript</li>
-        <li>Python</li>
-        <li>Go</li>
-      </ul>
-      <p class="meta">Risk + Secrets</p>
-      <p>C, C++, Ruby, Shell, SQL, Dockerfile, JSON, YAML, and any text-based language.</p>
+      <table class="langs">
+        <thead>
+          <tr>
+            <th>Language</th>
+            <th>Secrets</th>
+            <th>Risk</th>
+            <th>AST</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="icons"><i class="devicon-rust-original" title="Rust"></i><i class="devicon-typescript-plain" title="TypeScript"></i><i class="devicon-javascript-plain" title="JavaScript"></i><i class="devicon-python-plain" title="Python"></i><i class="devicon-go-original-wordmark" title="Go"></i></span></td>
+            <td><i class="ti ti-check"></i></td>
+            <td><i class="ti ti-check"></i></td>
+            <td><i class="ti ti-check"></i></td>
+          </tr>
+          <tr>
+            <td><span class="icons"><i class="devicon-c-plain" title="C"></i><i class="devicon-cplusplus-plain" title="C++"></i><i class="devicon-ruby-plain" title="Ruby"></i><i class="devicon-bash-plain" title="Shell"></i><i class="devicon-docker-plain" title="Docker"></i></span></td>
+            <td><i class="ti ti-check"></i></td>
+            <td><i class="ti ti-check"></i></td>
+            <td><i class="ti ti-minus meta"></i></td>
+          </tr>
+          <tr>
+            <td><span class="icons"><i class="devicon-markdown-original" title="Markdown"></i></span></td>
+            <td><i class="ti ti-check"></i></td>
+            <td><i class="ti ti-minus meta"></i></td>
+            <td><i class="ti ti-minus meta"></i></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="meta">Any other text-based language is also supported for Secrets and Risk.</p>
     </section>
 
     <hr>
@@ -82,7 +130,7 @@
       <table>
         <tbody id="release-list">
           <tr>
-            <td><a href="https://github.com/AfonsoPaiva/kanko/releases/tag/v0.2.0">v0.2.0 <i class="bi bi-box-arrow-up-right"></i></a></td>
+            <td><a href="https://github.com/AfonsoPaiva/kanko/releases/tag/v1.0.0">v1.0.0 <i class="ti ti-external-link"></i></a></td>
             <td>latest</td>
           </tr>
         </tbody>
@@ -95,12 +143,15 @@
   </main>
 
   <script>
+    const dd = document.querySelector("details.dropdown");
+    document.addEventListener("click", e => { if (!dd.contains(e.target) || e.target.closest("a")) dd.open = false; });
+
     fetch("https://api.github.com/repos/AfonsoPaiva/kanko/releases")
       .then(r => r.ok ? r.json() : [])
       .then(items => {
         if (!items.length) return;
         document.getElementById("release-list").innerHTML = items.map((r, i) =>
-          `<tr><td><a href="${r.html_url}">${r.tag_name} <i class="bi bi-box-arrow-up-right"></i></a></td><td>${i ? r.published_at.slice(0, 10) : "latest"}</td></tr>`
+          `<tr><td><a href="${r.html_url}">${r.tag_name} <i class="ti ti-external-link"></i></a></td><td>${i ? r.published_at.slice(0, 10) : "latest"}</td></tr>`
         ).join("");
       })
       .catch(() => {});
