@@ -4,7 +4,7 @@ Stop committing on autopilot. Kanko is a fast, 100% local Git hook in Rust that 
 
 **Website:** [afonsopaiva.github.io/kanko](https://afonsopaiva.github.io/kanko/) | **Source:** [github.com/AfonsoPaiva/kanko](https://github.com/AfonsoPaiva/kanko)
 
-![Kanko in VS Code](demo.gif)
+![Kanko in VS Code](https://raw.githubusercontent.com/AfonsoPaiva/kanko/main/vscode-extension/demo-kanko-vscode.gif)
 
 ## How it works
 
