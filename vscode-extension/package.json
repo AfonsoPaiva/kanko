@@ -2,7 +2,7 @@
   "name": "kanko-git",
   "displayName": "Kanko Git",
   "description": "Human Attention Protocol for Git commits: secret leak alerts, risk diagnostics, and native review.",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "publisher": "paiva01",
   "license": "MIT",
   "icon": "icon.png",

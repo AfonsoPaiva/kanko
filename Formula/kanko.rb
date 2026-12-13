@@ -1,7 +1,7 @@
 class Kanko < Formula
   desc "Human Attention Protocol (Shisa Kanko) for Git commits"
   homepage "https://github.com/AfonsoPaiva/kanko"
-  url "https://github.com/AfonsoPaiva/kanko/archive/refs/tags/v0.2.0.tar.gz"
+  url "https://github.com/AfonsoPaiva/kanko/archive/refs/tags/v1.0.0.tar.gz"
   sha256 "REPLACE_WITH: curl -sL <url> | shasum -a 256"
   license "MIT"
 
