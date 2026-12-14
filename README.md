@@ -7,36 +7,36 @@
 
 <br><br>
 
-**Stop committing on autopilot.** A fast, 100% local Rust Git hook for active human code review, with no cloud and no paid AI.
+**Stop committing on autopilot.** A fast, 100% local Rust Git hook for active human code review. No cloud, no paid AI.
 
 [![Release](https://img.shields.io/github/v/release/AfonsoPaiva/kanko?style=flat-square&color=111)](https://github.com/AfonsoPaiva/kanko/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/AfonsoPaiva/kanko/ci.yml?style=flat-square&label=ci)](https://github.com/AfonsoPaiva/kanko/actions/workflows/ci.yml)
 [![Website](https://img.shields.io/badge/web-site-111?style=flat-square)](https://afonsopaiva.github.io/kanko/)
+[![VS Code](https://img.shields.io/badge/VS_Code-extension-111?style=flat-square)](https://marketplace.visualstudio.com/items?itemName=paiva01.kanko-git)
 [![Rust](https://img.shields.io/badge/rust-1.88%2B-111?style=flat-square)](https://www.rust-lang.org)
 [![License](https://img.shields.io/github/license/AfonsoPaiva/kanko?style=flat-square&color=111)](LICENSE)
 
 </div>
 
-
 ## How it works
 
-Inspired by Japan's *Shisa Kanko* (Pointing and Calling), Kanko intercepts `git commit` locally in milliseconds:
+Kanko runs locally on every commit in milliseconds:
 
-- **Blocks secret leaks:** 80+ rules (AWS, GCP/Firebase, Proton/PGP, OpenAI, Anthropic, Stripe, GitHub, DB URIs, `.env`, private keys) plus Shannon entropy and custom `.kanko.secrets`.
-- **Filters by risk & AST:** trivial edits pass silently; risky changes open an interactive terminal review.
-- **Requires real attestation:** isolates flagged files one at a time and checks that your summary references the diff (rejects gibberish, filler, and copy-paste).
-- **Enforces in CI:** appends a patch-bound `Kanko-Verified` trailer on `prepare-commit-msg` so `kanko verify-ci` catches `--no-verify` bypasses.
+- **Blocks secret leaks:** 80+ rules (cloud, AI, auth, DB URIs, env files, private keys), Shannon entropy, and custom rules.
+- **Filters by risk & AST:** trivial edits pass silently; risky changes require verification.
+- **Two verification modes:** interactive pre-commit review (TUI or native VS Code UI) or direct commit-message validation against the staged diff with zero popups.
+- **Enforces in CI:** signs verified commits with a patch-bound trailer to catch bypassed hooks.
 
 ## Risk Scoring
 
-Every staged hunk is scored independently. Any hunk reaching **50+ points** (`risk_threshold`) flags its file for TUI review (grouped per file, capped to the top 5). Comments and doc files are skipped by heuristics; lockfiles are ignored by default.
+Each staged hunk is scored independently. Any hunk at **50+ points** flags its file (capped to the top 5). Comments, docs, and lockfiles are skipped.
 
 | Signal | Examples | Points |
 |---|---|---|
-| Secret leak | API keys, `.env`, private keys, high entropy | Block |
-| Sensitive path | `*auth/*`, `*migrations/*`, `Dockerfile`, `Cargo.toml`, `package.json` | +50 |
-| Large change | 30+ added lines (0 removed) or 30+ removed (0 added) | +40 |
-| Risky keyword | SQL, `unsafe`/`.unwrap()`, `eval(`, `chmod`/`sudo` | +30 each |
+| Secret leak | API keys, env files, private keys, high entropy | Block |
+| Sensitive path | Auth, migrations, Dockerfiles, package manifests | +50 |
+| Large change | 30+ pure added or 30+ pure removed lines | +40 |
+| Risky keyword | SQL, unsafe/unwrap, eval, chmod/sudo | +30 each |
 | AST structure | Nested loops, async/concurrency, network I/O | +25 |
 
 ## Support
@@ -52,6 +52,7 @@ Every staged hunk is scored independently. Any hunk reaching **50+ points** (`ri
 
 ![Git](https://img.shields.io/badge/Git_Hooks-111?style=flat-square&logo=git&logoColor=fff)
 ![pre-commit](https://img.shields.io/badge/Husky_%2F_pre--commit-111?style=flat-square&logo=precommit&logoColor=fff)
+![VS Code](https://img.shields.io/badge/VS_Code-111?style=flat-square)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-111?style=flat-square&logo=githubactions&logoColor=fff)
 ![Linux](https://img.shields.io/badge/Linux-111?style=flat-square&logo=linux&logoColor=fff)
 ![macOS](https://img.shields.io/badge/macOS-111?style=flat-square&logo=apple&logoColor=fff)
@@ -63,24 +64,20 @@ Every staged hunk is scored independently. Any hunk reaching **50+ points** (`ri
 cargo install --git https://github.com/AfonsoPaiva/kanko
 ```
 
-Prebuilt binaries for Linux, macOS, and Windows are available on [GitHub Releases](https://github.com/AfonsoPaiva/kanko/releases).
+Prebuilt binaries: [GitHub Releases](https://github.com/AfonsoPaiva/kanko/releases) | Editor integration: [VS Code Extension](https://marketplace.visualstudio.com/items?itemName=paiva01.kanko-git)
 
 ## Usage
 
 ```bash
-kanko init                    # install hooks in TUI mode (chains into Husky, pre-commit)
-kanko init --mode commit-msg  # validate the commit message directly (no TUI)
-kanko check --dry-run         # preview staged secrets and risk scores without opening the TUI
-kanko uninstall               # remove kanko hooks cleanly
+kanko init                    # pre-commit mode: interactive TUI / VS Code review
+kanko init --mode commit-msg  # commit-msg mode: validate commit message directly
+kanko check --dry-run         # preview staged secrets and risk scores
+kanko uninstall               # remove kanko hooks
 ```
 
-> Use `--mode commit-msg` (or `mode = "commit-msg"` in `.kanko.toml`) to validate commit messages without showing code or needing an interactive terminal.
+## Config & CI
 
-## Configuration & CI
-
-Drop an optional `.kanko.toml` in your repo root (see [.kanko.toml.example](.kanko.toml.example)) to tune thresholds, ignore paths, entropy, or `strict_block`.
-
-Verify pull requests in GitHub Actions:
+Add an optional .kanko.toml (see [.kanko.toml.example](.kanko.toml.example)) to customize mode, thresholds, ignored paths, entropy, or strict blocking.
 
 ```yaml
 - run: kanko verify-ci --base origin/${{ github.base_ref }}
